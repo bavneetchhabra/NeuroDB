@@ -1,0 +1,42 @@
+# 04 · API and states
+
+The proposed OpenAPI 3.1 document in contracts/openapi.json defines the target, independent of the current starter. Begin with the endpoints in each milestone. Compare the implemented FastAPI schema with the contract using semantic assertions on paths, types and required fields. API path prefix is /api/v1. Use ordinary JSON with snake_case, ISO 8601 UTC instants, UUIDs for resources and integer paise for money. Pagination uses limit and offset, up to 100 per response for list endpoints.
+
+| Verb and path | Task | Scope |
+|---|---|---|
+| GET /health | Verify DB and migration readiness | S01 |
+| GET /datasets | List synthetic snapshot IDs and heads | S01 |
+| GET /runs?dataset_id=… | Selectable cities and merchants from this dataset and read-only SQL by template | S02 |
+| POST /runs | Select Q1, Q2 or Q3, dataset and version | S02 |
+| GET /runs/{run_id} | Observed result, diagnostics, conditional answer and model flags | S02–S04 |
+| GET /runs/{run_id}/findings | Evidence, candidate IDs, impact and score origin | S03 |
+| POST /runs/{run_id}/challenge | Preview one supplied receipt or reveal one synthetic demo receipt | S04 |
+| POST /runs/{run_id}/review | Append an authorized decision on a current finding | S05 |
+| GET /datasets/{dataset_id}/history | Versions and review history | S05 |
+| POST /datasets/{dataset_id}/restore | Restore a prior version as a new head | S05 |
+| POST /runs/{run_id}/benchmarks | Enqueue one allowlisted variant | S06 |
+| GET /benchmarks/{job_id} | Fetch progress and measured result | S06 |
+| POST /benchmarks/{job_id}/cancel | Request safe stop between iterations | S06 |
+| GET /runs/{run_id}/evidence | Download reproducible JSON evidence | S09 |
+
+### Validation
+For Q1 require city. Q2 takes no city or merchant. Q3 requires merchant. Reject unused fields, unknown IDs, inverted intervals or spans beyond 31 days. Start inclusive, end exclusive. The default teaching case spans 2026-11-12T00:00:00Z to 2026-11-13T00:00:00Z. Only allow templates and variants supported for the chosen dataset. Monetary displays are formatted once in the UI. In the web version stay within safe integer JSON ranges or reject the input. The prototype golden JSON uses the shorter starter names documented below.
+
+### S02 report scope
+The report catalog lists cities by earliest order and merchants by name. The browser selects the first available value and the teaching interval. Only a POST creates a run. A GET by run UUID returns its saved result. The observed join, omission counts and run insert share a repeatable-read transaction. Q1 and Q2 count missing or broken order links across cities in the interval. Q3 also restricts omissions by merchant. Excluded captures are outside both counts. Q1 returns a zero aggregate when empty. No duplicate removal or inference takes place in S02. Unsupported numeric results return 422.
+
+### Response semantics
+- observed_rows contain the actual fixed query results. Q1 has total_paise. Q2 has city, captures, total_paise. Q3 has payment_id, captured_at, city, amount_paise. For approved versions show the version's true join under a version badge. Missing links remain visible.
+- state is observed_only before exact analysis, complete when all modeled assignments were considered, unresolved or too_large otherwise. conditional is absent unless complete. Q1 includes min_paise, max_paise, scenario_count, next_check (nullable), impact_paise by payment, assumptions and two witnesses. Q2 includes per-city intervals. Q3 includes definite and possible rows. Keep count as a decimal string for products beyond safe integer range.
+- Map starter observed.Pune to Q1 observed_rows[0].total_paise. Map conditional_ranges.Pune to conditional.min_paise/max_paise. Map starter impact and next_check to their conditional counterparts. Use the fixture to test all four candidate worlds, without returning the hidden correct answer in advance.
+- Review actions approve, reject and defer require a current finding. Approval of a missing link requires an eligible order. An exclusion targets the redundant capture only. Both require a human reason and a synthetic evidence reference. Reject and defer cannot supply replacement values. A restore requires an older version and reason. Review response fields contain the resulting head even for no-op actions.
+- The default demo uses fixed mock receipts P2 → O2 and P3 → O4 behind the challenge service. A separate supplied-evidence mode can demonstrate O5 as an alternative. Mark a supplied answer as hypothetical. Do not expose offline evaluation labels through any service. Store challenge attempts as a separate log or session state. Every comparison uses the same blind case for both policies.
+- Read-only analysis is local. Require a separately configured local reviewer credential for review and restore, and an operator credential for benchmark creation/cancellation. Never accept a role or actor from a request body. Resolve it from server-side configuration. For a classroom demo keep tokens in memory only and use loopback, same-origin requests. Prepare example variable names without actual secrets. Do not expose this service publicly.
+- Example of a valid Q1 body, after substituting a dataset ID returned by the API
+
+```json
+{"dataset_id":"11111111-1111-4111-8111-111111111111","version_no":0,"template":"Q1","city":"Pune","start_utc":"2026-11-12T00:00:00Z","end_utc":"2026-11-13T00:00:00Z"}
+```
+
+### Error envelope and behavior
+Return a machine code, short message and request ID. 401 missing/invalid credentials, 403 wrong role, 404 unknown scoped resource, 409 stale head, conflicting request reuse or unavailable action, 422 invalid inputs, 503 unavailable storage or benchmark worker. A feasible-set failure is a valid analytical answer with state unresolved. Treat it separately from system errors. Never log credentials, stack traces in responses or withheld labels. Jobs go queued → running → complete, failed or cancelled. Do not cancel a completed job or reuse its samples for a different run.

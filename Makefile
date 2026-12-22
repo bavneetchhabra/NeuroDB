@@ -1,0 +1,29 @@
+.PHONY: setup up down migrate seed reset test demo web browser
+setup:
+	docker compose version
+	python3 infra/setup.py
+	docker compose build api
+	npm --prefix apps/web ci
+	$(MAKE) web
+up:
+	docker compose up -d db api
+down:
+	docker compose --profile checks down
+migrate:
+	docker compose run --rm migrate
+seed:
+	docker compose run --rm seed
+reset:
+	docker compose run --rm seed python -m neurodb.seed --fresh
+test:
+	python3 -m unittest discover -s tests -v
+	docker compose up -d --force-recreate --wait testdb
+	docker compose run --rm checks
+demo: up
+	$(MAKE) migrate
+	$(MAKE) seed
+	@echo http://127.0.0.1:8000/
+web:
+	npm --prefix apps/web run build
+browser:
+	npm --prefix apps/web test

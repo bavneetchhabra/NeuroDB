@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState } from 'react'
+
+export const reports = [
+  { id: 'Q1', title: 'City total' },
+  { id: 'Q2', title: 'By city' },
+  { id: 'Q3', title: 'Merchant ledger' },
+] as const
+export type Template = (typeof reports)[number]['id']
+type Dataset = { id: string; name: string; version_no: number }
+type Catalog = { cities: string[]; merchants: string[]; sql: Record<Template, string> }
+type Total = { total_paise: number }
+type Group = Total & { city: string; captures: number }
+type Payment = { city: string; payment_id: string; amount_paise: number; captured_at: string }
+type Run = {
+  id: string
+  request: { template: Template; city?: string; merchant?: string; version_no: number }
+  observed_rows: Array<Total | Group | Payment>
+  omitted_count: number
+  omitted_paise: number
+  warnings: string[]
+}
+type Props = {
+  template: Template
+  select: (t: Template) => void
+  sql: boolean
+  preview: (s: boolean) => void
+  active: boolean
+  activate: (s: boolean) => void
+}
+
+const rupees = new Intl.NumberFormat('en-IN')
+function money(paise: number) {
+  const remainder = paise % 100
+  return (
+    '₹' +
+    rupees.format(Math.floor(paise / 100)) +
+    (remainder ? '.' + String(remainder).padStart(2, '0') : '')
+  )
+}
+
+async function api<T>(path: string, signal: AbortSignal, body?: object): Promise<T> {
+  const response = await fetch('/api/v1/' + path, {
+    signal,
+    ...(body && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    throw new Error(error?.message || 'The database is unavailable.')
+  }
+  return response.json()
+}
+
+function Results({ run }: { run: Run }) {
+  const { request, observed_rows: rows, omitted_count: count } = run
+  const ledger = request.template === 'Q3'
+  return (
+    <div className="results">
+      <div className="resultHead">
+        <strong>Observed · Version {request.version_no}</strong>
+        <a href={'/api/v1/runs/' + run.id} title="Open saved result as JSON">
+          Run {run.id.slice(0, 8)} ↗
+        </a>
+      </div>
+      {request.template === 'Q1' ? (
+        <div className="amount">
+          <span>Joined total for {request.city}</span>
+          <strong>{money((rows[0] as Total).total_paise)}</strong>
+          {(rows[0] as Total).total_paise === 0 && <p>No linked payments for these filters.</p>}
+        </div>
+      ) : rows.length === 0 ? (
+        <p>No linked payments for these filters.</p>
+      ) : (
+        <div className="tableBox" tabIndex={0} role="region" aria-label="Observed rows">
+          <table className={ledger ? 'ledger' : undefined}>
+            <thead>
+              <tr>
+                {(ledger
+                  ? ['Payment', 'Captured (UTC)', 'City', 'Amount']
+                  : ['City', 'Captures', 'Joined total']
+                ).map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) =>
+                'payment_id' in row ? (
+                  <tr key={row.payment_id}>
+                    <td>{row.payment_id}</td>
+                    <td>{row.captured_at.replace('T', ' ').replace('Z', '')}</td>
+                    <td>{row.city}</td>
+                    <td>{money(row.amount_paise)}</td>
+                  </tr>
+                ) : 'city' in row ? (
+                  <tr key={row.city}>
+                    <td>{row.city}</td>
+                    <td>{row.captures}</td>
+                    <td>{money(row.total_paise)}</td>
+                  </tr>
+                ) : null,
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="omitted">
+        <strong>
+          {count} {count === 1 ? 'capture' : 'captures'} omitted from the join
+        </strong>
+        <strong>{money(run.omitted_paise)}</strong>
+        <p>
+          {run.warnings[0] ||
+            (ledger ? 'Unlinked payments for this merchant.' : 'Unlinked payments across all cities.')}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function Report({
+  dataset,
+  template,
+  sql,
+  preview,
+}: { dataset: Dataset } & Pick<Props, 'template' | 'sql' | 'preview'>) {
+  const [catalog, setCatalog] = useState<Catalog>()
+  const [city, setCity] = useState('')
+  const [merchant, setMerchant] = useState('')
+  const [from, start] = useState('2026-11-12'),
+    [to, end] = useState('2026-11-13')
+  const [run, save] = useState<Run>()
+  const [pending, busy] = useState(false),
+    [error, fail] = useState('')
+  const [revision, refresh] = useState(0)
+  const task = useRef<AbortController | null>(null)
+  const one = template === 'Q1',
+    ledger = template === 'Q3'
+  const choices = one ? catalog?.cities : catalog?.merchants
+  const supported = !!catalog && (!(one || ledger) || !!choices?.length)
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000
+  const valid = days > 0 && days <= 31
+  function clear() {
+    task.current?.abort()
+    save(undefined)
+    fail('')
+    busy(false)
+  }
+  async function analyze(selected = one ? city : merchant) {
+    clear()
+    if (!valid || ((one || ledger) && !selected)) return
+    const controller = new AbortController()
+    task.current = controller
+    busy(true)
+    try {
+      const result = await api<Run>('runs', controller.signal, {
+        dataset_id: dataset.id,
+        version_no: dataset.version_no,
+        template,
+        start_utc: from + 'T00:00:00Z',
+        end_utc: to + 'T00:00:00Z',
+        ...(one ? { city: selected } : ledger ? { merchant: selected } : {}),
+      })
+      if (!controller.signal.aborted) save(result)
+    } catch (e) {
+      if (!controller.signal.aborted) fail((e as Error).message)
+    } finally {
+      if (!controller.signal.aborted) busy(false)
+    }
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    fail('')
+    api<Catalog>('runs?dataset_id=' + dataset.id, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setCatalog(data)
+        setCity(data.cities[0] || '')
+        setMerchant(data.merchants[0] || '')
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) fail(e.message)
+      })
+    return () => controller.abort()
+  }, [dataset.id, revision])
+  useEffect(() => {
+    if (catalog) void analyze()
+    return () => task.current?.abort()
+    // Filters are drafts until submission. Template changes run immediately.
+  }, [template, catalog])
+
+  if (!catalog)
+    return error ? (
+      <p role="alert">
+        {error}{' '}
+        <button className="link" onClick={() => refresh(revision + 1)}>
+          Retry
+        </button>
+      </p>
+    ) : (
+      <p role="status">Loading report filters…</p>
+    )
+
+  return (
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          preview(false)
+          void analyze()
+        }}
+      >
+        {(one || ledger) && (
+          <label>
+            {one ? 'City' : 'Merchant'}
+            <select
+              value={one ? city : merchant}
+              onChange={(e) => {
+                clear()
+                ;(one ? setCity : setMerchant)(e.target.value)
+              }}
+            >
+              {choices!.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          From · UTC
+          <input
+            type="date"
+            required
+            value={from}
+            onChange={(e) => {
+              clear()
+              start(e.target.value)
+            }}
+          />
+        </label>
+        <label>
+          Until · exclusive
+          <input
+            type="date"
+            required
+            value={to}
+            onChange={(e) => {
+              clear()
+              end(e.target.value)
+            }}
+          />
+        </label>
+        <button className="ink" disabled={!valid || pending || !supported}>
+          {pending ? 'Running…' : 'Run report'}
+        </button>
+      </form>
+      {!valid && <p role="alert">Choose an end date 1 to 31 days after the start.</p>}
+      {!supported && (
+        <p role="status">
+          This dataset has no available {one ? 'cities' : 'merchants'} for this report.
+        </p>
+      )}
+      <div className="views">
+        <button aria-pressed={!sql} onClick={() => preview(false)}>
+          Results
+        </button>
+        <button aria-pressed={sql} onClick={() => preview(true)}>
+          SQL preview
+        </button>
+      </div>
+      {sql ? (
+        <div className="code">
+          <strong>Read-only SQL · {template}</strong>
+          <pre tabIndex={0}>
+            <code>{catalog.sql[template]}</code>
+          </pre>
+        </div>
+      ) : (
+        <div aria-live="polite" aria-busy={pending}>
+          {pending ? (
+            <p>Reading snapshot…</p>
+          ) : error ? (
+            <p role="alert">
+              {error}{' '}
+              <button className="link" onClick={() => void analyze()}>
+                Retry
+              </button>
+            </p>
+          ) : run && run.request.template === template ? (
+            <Results run={run} />
+          ) : (
+            valid && supported && <p>Run the report to see results for these filters.</p>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function Workspace({ template, select, sql, preview, active, activate }: Props) {
+  const [datasets, list] = useState<Dataset[]>()
+  const [id, choose] = useState(''),
+    [error, fail] = useState('')
+  const [attempt, retry] = useState(0)
+  const section = useRef<HTMLElement>(null)
+  const dataset = datasets?.find((d) => d.id === id)
+  useEffect(() => {
+    if (!active) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries[0].isIntersecting) activate(true)
+        },
+        { rootMargin: '0px 0px -10px' },
+      )
+      observer.observe(section.current!)
+      return () => observer.disconnect()
+    }
+    const controller = new AbortController()
+    fail('')
+    async function load() {
+      const data: Dataset[] = []
+      while (true) {
+        const page = await api<Dataset[]>('datasets?offset=' + data.length, controller.signal)
+        data.push(...page)
+        if (page.length < 100) break
+      }
+      if (!controller.signal.aborted) {
+        list(data)
+        choose(data[0]?.id || '')
+      }
+    }
+    load().catch((e) => {
+      if (!controller.signal.aborted) fail(e.message)
+    })
+    return () => controller.abort()
+  }, [active, attempt, activate])
+
+  return (
+    <section ref={section} id="reports" tabIndex={-1} aria-label="Report workspace">
+      <div className="window glass">
+        <aside>
+          <div className="lights" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="micro">Reports</div>
+          {reports.map((r) => (
+            <button
+              key={r.id}
+              aria-pressed={template === r.id}
+              onClick={() => {
+                select(r.id)
+                preview(false)
+              }}
+            >
+              <small>{r.id}</small> {r.title}
+            </button>
+          ))}
+          <label className="mobile">
+            Report
+            <select
+              value={template}
+              onChange={(e) => {
+                select(e.target.value as Template)
+                preview(false)
+              }}
+            >
+              {reports.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.id} · {r.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        </aside>
+        <article>
+          <div className="micro">Reports / {template}</div>
+          <h2>{reports.find((r) => r.id === template)!.title}</h2>
+          {error ? (
+            <p role="alert">
+              {error}{' '}
+              <button className="link" onClick={() => retry(attempt + 1)}>
+                Retry
+              </button>
+            </p>
+          ) : !datasets ? (
+            <p role="status">Loading datasets…</p>
+          ) : !dataset ? (
+            <p role="status">
+              No datasets yet. Run make seed, then{' '}
+              <button className="link" onClick={() => retry(attempt + 1)}>
+                reload
+              </button>
+              .
+            </p>
+          ) : (
+            <>
+              <label className="fixture">
+                Dataset
+                <select value={id} onChange={(e) => choose(e.target.value)}>
+                  {datasets.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name.split(' • ')[0]} · v{d.version_no} · {d.id.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Report key={dataset.id} {...{ dataset, template, sql, preview }} />
+            </>
+          )}
+        </article>
+      </div>
+    </section>
+  )
+}

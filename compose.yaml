@@ -1,0 +1,70 @@
+x-db: &database
+  image: postgres:17.6-bookworm
+  environment:
+    POSTGRES_DB: neurodb
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup}
+    MIGRATE_PASSWORD: ${MIGRATE_PASSWORD:?run setup}
+    SEED_PASSWORD: ${SEED_PASSWORD:?run setup}
+    APP_PASSWORD: ${APP_PASSWORD:?run setup}
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "neurodb"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+x-python: &python
+  image: neurodb-local:dev
+  volumes:
+    - ./apps/api:/app:ro
+    - ./starter/fixture.json:/fixture.json:ro
+    - ./contracts:/contracts:ro
+    - ./apps/web/dist:/web:ro
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    <<: *database
+    volumes:
+      - snapshots:/var/lib/postgresql/data
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+  api:
+    <<: *python
+    build: ./apps/api
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD}
+    ports: ["127.0.0.1:8000:8000"]
+    command: uvicorn neurodb.api:app --host 0.0.0.0
+  migrate:
+    <<: *python
+    profiles: [tools]
+    environment:
+      MIGRATE_PASSWORD: ${MIGRATE_PASSWORD}
+    command: alembic upgrade head
+  seed:
+    <<: *python
+    profiles: [tools]
+    environment:
+      SEED_PASSWORD: ${SEED_PASSWORD}
+    command: python -m neurodb.seed
+  testdb:
+    <<: *database
+    profiles: [checks]
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./infra/init.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+  checks:
+    <<: *python
+    profiles: [checks]
+    depends_on:
+      testdb:
+        condition: service_healthy
+    environment:
+      MIGRATE_PASSWORD: ${MIGRATE_PASSWORD}
+      SEED_PASSWORD: ${SEED_PASSWORD}
+      APP_PASSWORD: ${APP_PASSWORD}
+      DB_HOST: testdb
+    command: python -m unittest -v test_database
+volumes:
+  snapshots:

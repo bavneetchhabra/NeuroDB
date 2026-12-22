@@ -1,0 +1,7 @@
+Build NeuroDB as my major Computer Science project. Read AGENTS.md, STATUS.md, QUICKSTART.md, CODEX_PROMPTS.md and docs/09-ui.md first. Preserve working code and use the existing data, API and test contracts. Keep everything local and free.
+
+Use https://liquid-liquid-glass-landing-page-with-real-refract-v1.21st.app as the visual target. Match its layout, Schibsted Grotesk typography, pastel aurora, floating glass navigation, six-theme selector, motion and draggable refractive lens as closely as possible. The lens should visibly bend the content beneath it. Apply that same design language across every screen with original NeuroDB copy and working controls.
+
+Avoid a generic AI-generated website. No stock admin layout, repetitive card grids, fake metrics, filler sections or decorative buttons. Make the One Receipt Challenge the centerpiece of the demo. Keep SQL, charts, tables and amounts crisp. Compare rendered screenshots with the reference at desktop and mobile sizes, test interactions and fix visible mismatches.
+
+Start with S01 only. Record the design requirements now and implement the interface from S02 onward. Run the tests, update STATUS.md and explain the result in simple language. If the reference is unavailable, use the detailed visual brief and identify anything you could not verify.

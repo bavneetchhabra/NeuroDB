@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { PNG } from 'pngjs'
+import { AxeBuilder } from '@axe-core/playwright'
+
+const dir = '../../artifacts/s02/'
+await mkdir(dir, { recursive: true })
+const url = 'http://127.0.0.1:8000'
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
+const errors = []
+
+async function boot(width, height, options = {}) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    reducedMotion: 'reduce',
+    hasTouch: width < 900,
+    ...options,
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(6500)
+  page.on('pageerror', (error) => errors.push(error.message))
+  return page
+}
+async function loaded(p) {
+  await p.goto(url)
+  await p.evaluate(() => document.fonts.ready)
+  await p.waitForTimeout(150)
+}
+async function photo(p, name) {
+  await p.waitForTimeout(180)
+  assert(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'horizontal overflow',
+  )
+  await p.screenshot({ path: dir + name + '.jpg', quality: 92 })
+}
+async function audit(p) {
+  const { violations } = await new AxeBuilder({ page: p })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze()
+  for (const v of violations) errors.push([v.id, v.nodes.map((x) => x.target.join(' ')).join(', ')])
+}
+function luminance(r, g, b) {
+  const [red, green, blue] = [r, g, b]
+    .map((x) => x / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+// Sample the rendered gradient under the intro without antialiased glyphs.
+async function contrast(p) {
+  const text = p.locator('.intro p')
+  const { x, y, width, height } = await text.boundingBox()
+  const fg = await text.evaluate((n) => getComputedStyle(n).color)
+  const a = luminance(...fg.match(/\d+/g).map(Number))
+  const style = await p.addStyleTag({ content: '.intro p{visibility:hidden}' })
+  const png = PNG.sync.read(await p.screenshot({ clip: { x, y, width, height } }))
+  await style.evaluate((n) => n.remove())
+  let min = Infinity
+  for (let i = 0; i < png.data.length; i += 4) {
+    const b = luminance(...png.data.subarray(i, i + 3))
+    min = Math.min(min, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+  }
+  return min
+}
+async function drag(p, width) {
+  const lens = p.locator('.lens')
+  assert.match(await lens.getAttribute('class'), /optical/)
+  const box = await lens.boundingBox(),
+    heading = await p.locator('h1').boundingBox()
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  const tx = Math.floor(width * 0.423),
+    ty = Math.floor(heading.y + heading.height * 0.29)
+  const before = PNG.sync.read(await p.screenshot())
+  if (width === 1440) {
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(tx, ty, { steps: 12 })
+    await p.mouse.up()
+  } else {
+    const session = await p.context().newCDPSession(p)
+    for (const [type, touchPoints] of [
+      ['touchStart', [{ x, y }]],
+      ['touchMove', [{ x: tx, y: ty }]],
+      ['touchEnd', []],
+    ]) {
+      await session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    }
+    await session.detach()
+  }
+  await photo(p, 'drag-' + width)
+  const moved = await lens.boundingBox()
+  assert(Math.abs(moved.x + box.width / 2 - tx) < 2)
+  const after = PNG.sync.read(await p.screenshot())
+  // Detect letter edges crossing the light/dark threshold inside the lens.
+  let changes = 0,
+    outside = 0
+  for (let row = 0; row < before.height; row++) {
+    for (let col = 0; col < width; col++) {
+      const inside = Math.hypot(col - tx, row - ty) < box.width * 0.4
+      if (!inside && col > width * 0.14) continue
+      const i = (row * width + col) * 4
+      if (before.data[i + 2] < 95 !== after.data[i + 2] < 95) inside ? changes++ : outside++
+    }
+  }
+  console.log('Lens', width, 'changed text pixels', changes, 'outside sample', outside)
+  assert(changes > 90 && outside === 0)
+  await lens.focus()
+  assert(await lens.evaluate((n) => n === document.activeElement))
+  await p.keyboard.press('ArrowRight')
+  assert((await lens.boundingBox()).x > moved.x)
+  await p.keyboard.press('Home')
+  assert(Math.abs((await lens.boundingBox()).x - box.x) < 1)
+}
+try {
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    const p = await boot(width, height)
+    await loaded(p)
+    const el = (s) => p.locator(s)
+    const click = (s) => el(s).click()
+    const result = async (value) =>
+      p.locator('.results').getByText(value, { exact: true }).first().waitFor()
+    await photo(p, 'hero-' + width)
+    assert.equal(await el('.light').evaluate((n) => getComputedStyle(n).animationName), 'none')
+    await p.keyboard.press('Tab')
+    assert(
+      await el('.brand').evaluate(
+        (e) => e.matches(':focus-visible') && getComputedStyle(e).outlineStyle !== 'none',
+      ),
+    )
+    await drag(p, width)
+    if (width === 1440) {
+      for (const name of ['Sunset', 'Ocean', 'Candy', 'Midnight', 'Forest', 'Aurora']) {
+        const radio = p.getByRole('radio', { name })
+        await radio.check()
+        await p.reload()
+        await p.evaluate(() => document.fonts.ready)
+        assert(await radio.isChecked())
+        assert.equal(await el('html').getAttribute('data-theme'), name)
+        const ratio = await contrast(p)
+        console.log(name, 'minimum intro contrast', ratio.toFixed(2))
+        assert(ratio >= 4.5)
+        await photo(p, 'theme-' + name)
+      }
+      await p.getByRole('radio', { name: 'Aurora' }).focus()
+      await p.keyboard.press('ArrowRight')
+      assert(await p.getByRole('radio', { name: 'Sunset' }).isChecked())
+      await p.keyboard.press('ArrowLeft')
+    }
+    await click('.actions .ink')
+    await result('₹10,000')
+    await result('₹1,600')
+    await photo(p, 'workspace-' + width)
+    assert(
+      (await el('.palette').boundingBox()).y >=
+        (await el('.window').boundingBox()).y + (await el('.window').boundingBox()).height,
+    )
+    await audit(p)
+    await click('.views button:last-child')
+    assert.match(await el('pre').innerText(), /city=:city/)
+    assert.equal(await el('pre').evaluate((n) => n.isContentEditable), false)
+    await click('.views button:first-child')
+    const select = async (i) => {
+      if (width === 390) await el('.mobile select').selectOption('Q' + i)
+      else
+        await el('aside button')
+          .nth(i - 1)
+          .click()
+    }
+    await select(2)
+    await result('₹800')
+    await photo(p, 'cities-' + width)
+    await select(3)
+    await result('P5')
+    await photo(p, 'ledger-' + width)
+    assert(await el('.tableBox').evaluate((n) => n.scrollWidth <= n.clientWidth))
+    if (width === 390) {
+      await el('.results').scrollIntoViewIfNeeded()
+      await photo(p, 'payments-' + width)
+    }
+    await click('.views button:last-child')
+    assert.match(await el('pre').innerText(), /merchant=:merchant/)
+    await photo(p, 'sql-' + width)
+    if (width === 1440) {
+      await click('nav button:first-child')
+      await result('₹10,000')
+      await el('form select').selectOption('Bengaluru')
+      await click('form button')
+      await result('₹800')
+      const dates = el('input[type=date]')
+      await dates.last().fill('2026-11-12')
+      assert(await el('form button').isDisabled())
+      await dates.first().fill('2026-11-11')
+      await click('form button')
+      await result('No linked payments for these filters.')
+      await dates.first().fill('2026-11-12')
+      await dates.last().fill('2026-11-13')
+      await click('nav button:nth-child(2)')
+      await result('₹800')
+      await click('nav button:last-child')
+      await result('P1')
+      const saved = await p.request.get(
+        await el('.resultHead a')
+          .getAttribute('href')
+          .then((path) => url + path),
+      )
+      assert.equal((await saved.json()).request.template, 'Q3')
+    }
+    await click('.brand')
+    await click('.actions .glass')
+    await el('pre').waitFor()
+    await click('.brand')
+    await click('.scroll')
+    await el('.results').waitFor()
+    await click('.brand')
+    await click('header .ink')
+    await el('.results').waitFor()
+    await p.context().close()
+  }
+  const p = await boot(1440, 900, { reducedMotion: 'no-preference' })
+  await p.addInitScript(() => {
+    const test = CSS.supports.bind(CSS)
+    CSS.supports = (...args) => args[0] !== 'backdrop-filter' && test(...args)
+  })
+  await loaded(p)
+  await p.locator('.lens.frosted').waitFor()
+  await p.waitForTimeout(900)
+  const start = await p.locator('.light').evaluate((n) => getComputedStyle(n).transform)
+  await photo(p, 'fallback')
+  assert.notEqual(start, await p.locator('.light').evaluate((n) => getComputedStyle(n).transform))
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  // Force UI states without altering the seeded database.
+  let attempt = 0
+  await p.route('**/datasets?*', async (route) => {
+    attempt++
+    if (attempt === 1) return route.fulfill({ status: 503, json: { message: 'Database is not ready.' } })
+    if (attempt === 2) return route.fulfill({ json: [] })
+    const rows = await (await route.fetch()).json()
+    return route.fulfill({ json: [...rows, { ...rows[0], id: crypto.randomUUID() }] })
+  })
+  await p.locator('.actions .ink').click()
+  await p.getByRole('alert').waitFor()
+  await p.locator('.link').click()
+  await p.getByText('No datasets yet.', { exact: false }).waitFor()
+  await p.locator('.link').click()
+  await p.locator('.results').waitFor()
+  await p.route('**/runs?*', (route) => route.fulfill({ json: { cities: [], merchants: [], sql: {} } }))
+  await p.locator('.fixture select').selectOption({ index: 1 })
+  await p.getByText('This dataset has no available', { exact: false }).waitFor()
+  await p.unroute('**/runs?*')
+  let done
+  const gate = new Promise((resolve) => {
+    done = resolve
+  })
+  await p.route('**/runs', async (route) => {
+    await gate
+    await route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+  })
+  await p.locator('.fixture select').selectOption({ index: 0 })
+  await p.getByText('Reading snapshot…').waitFor()
+  done()
+  await p.getByRole('alert').waitFor()
+  await p.unroute('**/runs')
+  await p.locator('.link').click()
+  await p.locator('.results').waitFor()
+  assert.deepEqual(errors, [])
+  console.log('Browser checks passed')
+} finally {
+  await browser.close()
+}

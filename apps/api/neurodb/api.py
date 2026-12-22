@@ -1,0 +1,92 @@
+from uuid import UUID, uuid4
+
+from fastapi import FastAPI, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, NonNegativeInt
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from neurodb.db import database
+from neurodb.reports import Catalog, NewRun, ReportError, Run, catalog, execute
+
+app = FastAPI(title="NeuroDB")
+engine = database("app")
+
+
+class Dataset(BaseModel):
+    id: UUID
+    name: str
+    version_no: NonNegativeInt
+
+
+class Health(BaseModel):
+    ready: bool
+    migration: str
+
+
+@app.exception_handler(SQLAlchemyError)
+def unavailable(request, exc):
+    return JSONResponse(status_code=503, content={
+        "code": "storage_unavailable", "message": "Database is not ready.",
+        "request_id": str(uuid4()),
+    })
+
+
+@app.get("/api/v1/health")
+def health() -> Health:
+    with engine.connect() as db:
+        revision = db.scalar(text("SELECT version_num FROM alembic_version"))
+        if revision != "0002":
+            raise SQLAlchemyError("Unexpected schema")
+        return Health(ready=True, migration=revision)
+
+
+@app.get("/api/v1/datasets")
+def datasets(limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0)) -> list[Dataset]:
+    with engine.connect() as db:
+        rows = db.execute(text("""
+            SELECT d.id, d.name, h.version_no
+            FROM dataset d JOIN head h ON h.dataset_id = d.id
+            ORDER BY d.created_at, d.id LIMIT :limit OFFSET :offset
+        """), dict(limit=limit, offset=offset))
+        return [Dataset(**row) for row in rows.mappings()]
+
+
+@app.exception_handler(ReportError)
+def invalid(request, exc):
+    return JSONResponse(status_code=exc.status, content={
+        "code": exc.code, "message": exc.message, "request_id": str(uuid4())
+    })
+
+
+@app.exception_handler(RequestValidationError)
+def validation(request, exc):
+    return invalid(request, ReportError("Check filters, version and UTC interval (1–31 days or part of a day)."))
+
+
+@app.get("/api/v1/runs", operation_id="reportCatalog")
+def options(dataset_id: UUID) -> Catalog:
+    with engine.connect() as db:
+        return catalog(db, dataset_id)
+
+
+@app.post("/api/v1/runs", status_code=201, operation_id="createRun", response_model_exclude_none=True)
+def create_run(request: NewRun) -> Run:
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as db:
+        with db.begin():
+            db.execute(text("SET LOCAL TIME ZONE 'UTC'"))
+            return execute(db, request)
+
+
+@app.get("/api/v1/runs/{run_id}", operation_id="getRun", response_model_exclude_none=True)
+def get_run(run_id: UUID) -> Run:
+    with engine.connect() as db:
+        result = db.scalar(text("SELECT result FROM report_run WHERE id=:id"), {"id": run_id})
+        if result is None:
+            raise ReportError("Report run not found.", 404, "not_found")
+        return Run.model_validate(result)
+
+
+app.mount("/", StaticFiles(directory="/web", html=True), name="dashboard")

@@ -1,0 +1,18 @@
+{
+  "name": "Campus Store • 2026-11-12 • INR",
+  "orders": [
+    {"id":"O1","city":"Pune","total":1000000,"merchant":"M1","minute":480},
+    {"id":"O2","city":"Pune","total":100000,"merchant":"M1","minute":500},
+    {"id":"O3","city":"Pune","total":100000,"merchant":"M1","minute":501},
+    {"id":"O4","city":"Pune","total":60000,"merchant":"M1","minute":520},
+    {"id":"O5","city":"Bengaluru","total":60000,"merchant":"M1","minute":521},
+    {"id":"O6","city":"Bengaluru","total":40000,"merchant":"M1","minute":540}
+  ],
+  "payments": [
+    {"id":"P1","ref":"A1","order_id":"O1","amount":1000000,"merchant":"M1","minute":482},
+    {"id":"P2","ref":"A2","order_id":null,"amount":100000,"merchant":"M1","minute":502},
+    {"id":"P3","ref":"A3","order_id":null,"amount":60000,"merchant":"M1","minute":522},
+    {"id":"P4","ref":"A4","order_id":"O6","amount":40000,"merchant":"M1","minute":542},
+    {"id":"P5","ref":"A4","order_id":"O6","amount":40000,"merchant":"M1","minute":542}
+  ]
+}

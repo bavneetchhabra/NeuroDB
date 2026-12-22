@@ -1,0 +1,80 @@
+{
+  "choices": {
+    "P2": [
+      "O2",
+      "O3"
+    ],
+    "P3": [
+      "O4",
+      "O5"
+    ]
+  },
+  "conditional_ranges": {
+    "Bengaluru": [
+      40000,
+      100000
+    ],
+    "Pune": [
+      1100000,
+      1160000
+    ]
+  },
+  "duplicate_preview": [
+    "P5"
+  ],
+  "impact": {
+    "P2": 0,
+    "P3": 60000
+  },
+  "next_check": "P3",
+  "observed": {
+    "Bengaluru": 80000,
+    "Pune": 1000000
+  },
+  "observed_captures": 1240000,
+  "preview_captures": 1200000,
+  "scenarios": [
+    {
+      "cities": {
+        "Bengaluru": 40000,
+        "Pune": 1160000
+      },
+      "links": {
+        "P2": "O2",
+        "P3": "O4"
+      }
+    },
+    {
+      "cities": {
+        "Bengaluru": 100000,
+        "Pune": 1100000
+      },
+      "links": {
+        "P2": "O2",
+        "P3": "O5"
+      }
+    },
+    {
+      "cities": {
+        "Bengaluru": 40000,
+        "Pune": 1160000
+      },
+      "links": {
+        "P2": "O3",
+        "P3": "O4"
+      }
+    },
+    {
+      "cities": {
+        "Bengaluru": 100000,
+        "Pune": 1100000
+      },
+      "links": {
+        "P2": "O3",
+        "P3": "O5"
+      }
+    }
+  ],
+  "state": "complete",
+  "verified_links": {}
+}
