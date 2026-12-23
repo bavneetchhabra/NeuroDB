@@ -24,6 +24,7 @@ from .download import BASE, digest
 from .features import ANOMALY_FIELDS, F1_FIELDS
 from .freeze import SEEDS, location
 from .runtime import FIELDS, training_table
+from . import real_runtime
 from .training_data import amount_sets, examples, targets
 from .validation import at_budget, ranking, regression
 
@@ -135,8 +136,12 @@ def rank(folder, seed, fields, train, valid, train_targets, valid_targets):
     )
 
 
-def runtime(folder, seed):
-    rows = training_table()
+def runtime(folder, seed, source="synthetic"):
+    rows = (
+        training_table()
+        if source == "synthetic"
+        else real_runtime.training_table(source)
+    )
     train = [r for r in rows if r["split"] == "train"]
     valid = [r for r in rows if r["split"] == "validation"]
     groups = [{r["group"] for r in subset} for subset in (train, valid)]
@@ -191,7 +196,12 @@ def runtime(folder, seed):
     )
     return dict(
         state="complete",
-        fields=FIELDS + ("capture_rows", "order_rows"),
+        fields=FIELDS
+        + (
+            ("capture_rows", "order_rows")
+            if source == "synthetic"
+            else ("observation_rows",)
+        ),
         train=len(train),
         validation=len(valid),
         train_groups=len(groups[0]),
@@ -290,6 +300,10 @@ def train():
                 lambda folder: rank(folder, seed, fields, train, valid, answers, held),
             )
     run("runtime", "synthetic", 42, lambda folder: runtime(folder, 42))
+    for src in real_runtime.REAL:
+        if src == "salt" and not (real_runtime.ROOT / "salt").is_dir():
+            continue
+        run("runtime", src, 42, lambda folder: runtime(folder, 42, src))
     return root
 
 

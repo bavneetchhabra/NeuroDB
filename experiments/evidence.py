@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+from pathlib import Path
 
 from .dashboard import public_counts
 from .download import HERE, digest
@@ -13,11 +14,18 @@ from .measure import LOG, validate
 def audit_bundle(web, profiles):
     published = json.loads((web / "src/research.local.json").read_text())
     fixture = json.loads((HERE.parent / "starter/fixture.json").read_text())
-    if published != {"cohorts": profiles, "fixture": len(fixture["payments"])}:
+    from .salt import public_summary
+
+    expected = {"cohorts": profiles, "fixture": len(fixture["payments"])}
+    salt = public_summary()
+    if "salt" in published or salt is not None:
+        expected["salt"] = salt
+    if published != expected:
         raise ValueError("Unexpected public data")
     local = web / "src/models.local.json"
     if local.exists():
         from .publish import RUNS, redact
+        from .real_runtime import training_table
 
         public = json.loads(local.read_text())
         if not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{8}", public["id"]):
@@ -30,6 +38,43 @@ def audit_bundle(web, profiles):
             "records": [redact(row) for row in metrics["records"]],
         }:
             raise ValueError("Published validation scores do not match run logs")
+        for row in metrics["records"]:
+            if (
+                row["task"] == "runtime"
+                and row["source"] != "synthetic"
+                and row["state"] == "complete"
+            ):
+                source = row["source"]
+                folder = run / f'runtime-{source}-{row["seed"]}'
+                table = json.loads((folder / "runtime-table.json").read_text())
+                if table != training_table(source):
+                    raise ValueError(
+                        "Real source timing table does not match lab evidence"
+                    )
+                for name, checksum in row["artifacts"].items():
+                    if Path(name).name != name or digest(folder / name) != checksum:
+                        raise ValueError("Changed real runtime artifact")
+                from .validation import regression
+
+                predictions = json.loads(
+                    (folder / "validation-predictions.json").read_text()
+                )
+                actual = [r["median_ms"] for r in table if r["split"] == "validation"]
+                if actual != [p["median_ms"] for p in predictions]:
+                    raise ValueError("Measured validation targets changed")
+                for model, column in [
+                    ("median", "template_ms"),
+                    ("cost", "cost_ms"),
+                    ("xgboost", "xgboost_ms"),
+                ]:
+                    if (
+                        regression(actual, [p[column] for p in predictions])
+                        != row["scores"][model]
+                    ):
+                        raise ValueError(
+                            "Published runtime error does not match predictions"
+                        )
+                print("Verified real runtime predictions", source, len(predictions))
     dist = web / "dist"
     files = [p for p in dist.rglob("*") if p.is_file()]
     if not files or not (dist / "index.html").exists():

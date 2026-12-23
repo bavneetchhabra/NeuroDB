@@ -1,5 +1,6 @@
 """Offline only. Accept a projected training CSV on stdin, never a file path or SQL."""
 
+from contextlib import contextmanager
 import argparse
 import csv
 import json
@@ -12,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .db import database
+from .real_workloads import grid, EXTRA_SQL, VERSION
 from .lab import (
     BATCH,
     LIMITS,
@@ -29,6 +31,14 @@ from .lab import (
 )
 
 WORKLOADS = {
+    "salt": (
+        "day_offset integer NOT NULL CHECK(day_offset>=0), items integer NOT NULL CHECK(items>=0)",
+        "CREATE INDEX document_day ON observations(day_offset)",
+        "document_day",
+        """SELECT day_offset,count(*),sum(items) FROM observations
+           WHERE day_offset>=:low AND day_offset<:high GROUP BY day_offset ORDER BY day_offset""",
+        dict(low=30, high=60),
+    ),
     "olist": (
         "brl_cents bigint NOT NULL CHECK(brl_cents>0), method text NOT NULL",
         "CREATE INDEX amount_band ON observations(brl_cents)",
@@ -49,6 +59,8 @@ WORKLOADS = {
 
 
 def read_projection(source, stream):
+    if source not in WORKLOADS:
+        raise ValueError("Unsupported source")
     rows = []
     for row in csv.reader(stream, strict=True):
         if source == "olist":
@@ -62,13 +74,18 @@ def read_projection(source, stream):
             }:
                 raise ValueError("Invalid payment projection")
             rows.append((int(value), method))
+        elif source == "salt":
+            offset, item_count = map(int, row)
+            if not 0 <= offset < 2**31 or not 0 <= item_count < 2**31:
+                raise ValueError("Invalid document projection")
+            rows.append((offset, item_count))
         else:
             (day,) = row
             stamp = date.fromisoformat(day)
             if stamp >= date(2005, 1, 1):
                 raise ValueError("Expected training dates")
             rows.append((stamp,))
-        if len(rows) > 200000:
+        if len(rows) > (2000000 if source == "salt" else 200000):
             raise ValueError("Unexpected projection size")
     if not rows:
         raise ValueError("Empty projection")
@@ -83,7 +100,18 @@ def insert(ddl, rows):
     ddl.commit()
 
 
-def trial(source, seed, rows, m):
+@contextmanager
+def source_connection():
+    engine = database("worker")
+    try:
+        with engine.connect() as connection:
+            connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+            yield connection
+    finally:
+        engine.dispose()
+
+
+def trial(source, seed, rows, m, *, key=None):
     definition, index, name, sql, params = WORKLOADS[source]
     m.update(
         protocol="source-lab-v1",
@@ -98,10 +126,22 @@ def trial(source, seed, rows, m):
         split="train",
     )
 
+    if key is not None:
+        partition, template, params = grid(source)[key]
+        if template != "grouped":
+            sql = EXTRA_SQL[source][template]
+        m.update(
+            grid=VERSION,
+            group=key,
+            template=template,
+            partition=partition,
+            parameters=params,
+        )
+
     def tick(phase, count):
         m.update(phase=phase, completed=count)
 
-    with database("worker").connect() as main, isolated(main) as (ddl, readers), copies(
+    with source_connection() as main, isolated(main) as (ddl, readers), copies(
         ddl, readers
     ) as schemas:
         m.update(machine(ddl))

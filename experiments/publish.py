@@ -12,6 +12,7 @@ from apps.api.neurodb.ranking import parse_trees
 from .download import BASE, HERE, digest
 from .freeze import SEEDS, location, verify_frozen
 from .runtime import training_table
+from . import real_runtime
 
 RUNS = BASE.parent / "s07/runs"
 METRICS = {
@@ -31,7 +32,7 @@ CARDS = {
     "amount": "Tenfold amount stress. Only the observed log amount enters the model. Compare with the training upper whisker at the same 5% review budget. Native currency is retained. High legitimate payments can also be flagged.",
     "anomaly": "Observed receipts in chronological order. Rules check missing links, reference reuse, amount, merchant and time. Isolation Forest uses training-only standardization. Score at a 5% review budget. Ordinary large payments and plausible swaps remain difficult.",
     "ranking": "All observed candidates are retained. Missing targets count as zero. Ties receive expected credit across possible orders. No IDs, answer columns or future participation enter the feature matrix. Scores are advisory.",
-    "runtime": "Measured warm PostgreSQL client medians only. One machine. All seeds and index layouts sharing parameters stay together. Q3 and wide windows remain reserved. Features use plain estimates and fixed table sizes.",
+    "runtime": "Measured warm PostgreSQL client medians only. One machine. All seeds and index layouts sharing parameters stay together. The extra template and wide windows remain reserved. Features use plain estimates and fixed table sizes.",
 }
 
 
@@ -43,7 +44,10 @@ def number(value):
 
 def redact(r):
     task, source, seed = r["task"], r["source"], r["seed"]
-    if (task, source) not in (*TASKS, ("runtime", "synthetic")) or seed not in SEEDS:
+    if (
+        task == "runtime"
+        and (source not in ("synthetic", *real_runtime.REAL) or seed != 42)
+    ) or (task != "runtime" and ((task, source) not in TASKS or seed not in SEEDS)):
         raise ValueError("Unknown model or source")
     out = dict(task=task, source=source, seed=seed, state=r["state"])
     if r["state"] == "pending":
@@ -142,6 +146,13 @@ def publish(root):
     pending = {(task, src, seed) for task, src in TASKS for seed in SEEDS} | {
         ("runtime", "synthetic", 42)
     }
+    if any(
+        row["task"] == "runtime" and row["source"] in real_runtime.REAL
+        for row in report["records"]
+    ):
+        pending.update(("runtime", src, 42) for src in real_runtime.PUBLIC)
+        if any(row["source"] == "salt" for row in report["records"]):
+            pending.add(("runtime", "salt", 42))
     records = []
     bundle = None
     for row in report["records"]:
@@ -162,10 +173,12 @@ def publish(root):
             for name, checksum in row["artifacts"].items():
                 if Path(name).name != name or digest(folder / name) != checksum:
                     raise ValueError("Artifact changed after training")
-            if (
-                task == "runtime"
-                and json.loads((folder / "runtime-table.json").read_text())
-                != training_table()
+            if task == "runtime" and json.loads(
+                (folder / "runtime-table.json").read_text()
+            ) != (
+                training_table()
+                if src == "synthetic"
+                else real_runtime.training_table(src)
             ):
                 raise ValueError("Timing labels changed")
             if (task, src, seed) == ("ranking", "synthetic", 42):

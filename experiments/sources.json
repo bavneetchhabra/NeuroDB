@@ -23,6 +23,9 @@
     "license": "CC BY-NC-SA 4.0 (dataset card)",
     "source": "https://huggingface.co/datasets/SAP/SALT",
     "gated": true,
-    "files": {}
+    "files": {
+      "I_SalesDocumentItem_train.parquet": "46384a04ac6c676830b23d4378af2cf2f83297d7b5b1006946441eb0a7da4b13",
+      "I_SalesDocument_train.parquet": "f8dd21d8a18e57567ea03879d7d43465b9adce6dd1af0816e9976a209fafd3dd"
+    }
   }
 }

@@ -71,3 +71,11 @@ train-audit:
 	$(MAKE) research-audit
 train-replay:
 	$(RESEARCH_PYTHON) -m experiments.replay
+
+.PHONY: real-grid salt
+real-grid:
+	$(RESEARCH_PYTHON) -m experiments.real_runtime
+salt:
+	$(RESEARCH_PYTHON) -m experiments.salt
+	$(RESEARCH_PYTHON) -m experiments.real_runtime --source salt
+	$(MAKE) train

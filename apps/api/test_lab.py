@@ -11,7 +11,7 @@ from neurodb import lab, worker
 from neurodb.api import app, engine
 from neurodb.db import database
 from neurodb.synthetic import install
-from neurodb.source_lab import read_projection
+from neurodb.source_lab import read_projection, trial
 
 
 class Laboratory(unittest.TestCase):
@@ -74,6 +74,17 @@ class Laboratory(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 read_projection(source, StringIO(value))
+
+    def test_salt_sql_on_artificial_documents(self):
+        # No publisher data or fitted metrics. Exercise only the lab SQL and copy types.
+        rows = [(day, day % 8) for day in range(400)]
+        result = {}
+        trial("salt", 42, rows, result, key="grouped-01")
+        self.assertEqual(result["variant"], "document_day")
+        self.assertTrue(result["equal"])
+        self.assertEqual(result["result_rows"], 3)
+        with self.assertRaises(ValueError):
+            read_projection("salt", StringIO("1,2,private_id"))
 
     def test_t18(self):
         seen = []

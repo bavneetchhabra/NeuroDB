@@ -14,7 +14,7 @@
 | S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
 | S06 | QueryMind | Verified locally | T18–T21, three live jobs and artifacts/s06/ |
 | S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six real projection trials. SALT and rel-salt excluded. |
-| S07 | ML baselines | Verified locally on validation | T22–T24, 16 fits, 168 paired trials and exact replay |
+| S07 | ML baselines | Verified locally on validation | T22–T24, 18 fits, 168 synthetic and 312 real-source jobs, exact replay |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
 | S09 | Evidence report | Planned | experiment bundle |
 | S10 | Release | Planned | independent setup rehearsal |
@@ -133,6 +133,15 @@ Resume with the S07 prompt and verified manifests. Expand the SQL parameter grid
 
 Validation means across seeds include synthetic anomaly precision of 89.60% versus 80.87% for rules at a 5% review budget. Synthetic missing-link top-1 was 50.34% versus 46.90% for nearest time. Olist precision at budget improved while average precision fell. rel-f1 top-1 differed by only 0.13 percentage points. No broad accuracy claim follows.
 
-For QueryMind, 168 complete PostgreSQL trials yielded 216 training and 72 validation measurements after reserving Q3 and wide windows. Each configuration stays in one split across all seeds and both index layouts. XGBoost MAE was 0.03482 ms versus 0.24838 ms for template medians and 0.12189 ms for the planner-cost fit. These are warm measurements on one machine. The two real SQL sources have insufficient distinct configurations for separate regressors. SAP SALT remains excluded.
+For QueryMind, 168 complete PostgreSQL trials yielded 216 training and 72 validation measurements after reserving Q3 and wide windows. Each configuration stays in one split across all seeds and both index layouts. XGBoost MAE was 0.03482 ms versus 0.24838 ms for template medians and 0.12189 ms for the planner-cost fit. These are warm measurements on one machine. At that stage, the two real SQL sources had too few distinct configurations for separate regressors. The extension below addresses that gap.
 
 S08 should reuse the published ranking directories' candidates.json files, observed-only features and chronology. Compare validation MRR with the same masks before selecting a default. Keep all held-out metrics for S09.
+
+### 2026-12-23 · S07 real PostgreSQL runtime prediction and optional SALT import
+
+- Published `20261223T182006Z-f6ffa98e` and reproduced all 18 fits with `20261223T182218Z-d963c69f`. The [validation report](docs/11-baselines.md) includes the two new XGBoost regressors. The original synthetic comparison remains available.
+- Added `real_workloads.py`, `real_grid_worker.py` and `experiments/real_runtime.py` alongside the isolated source lab. Measured 156 jobs each for Olist and Stanford rel-f1, or 9,360 paired reads across both. Each model used 216 training rows and 72 validation rows. Kept every repeat and layout of a range in one split. Four extra histogram configurations per source remain reserved for S09.
+- Olist validation MAE was 0.10086 ms for XGBoost, 0.20570 ms for planner cost and 0.67552 ms for template medians. The corresponding rel-f1 values were 0.02711, 0.02840 and 0.21926 ms. The small rel-f1 difference calls for caution. These are warm prediction errors on one computer. Research shows the separate comparisons and training histories.
+- Added an opt-in importer in `experiments/salt.py`, pinned the two official training-file digests and added the SALT lab projection. The publisher requires account consent. No authorized files or login were available. Only artificial Parquet tables and artificial PostgreSQL rows exercised this path. Actual schema, sample size, coverage and scores are pending. Follow [the SALT steps](docs/10-datasets.md#sap-salt) after access is approved. Do not use rel-salt as an independent evaluation.
+- Verified `make real-grid`, fitting and publication, `make train-replay`, `make research-audit`, Ruff, `make test` (62 portable and 7 PostgreSQL tests), `.venv-research/bin/python -m unittest -v experiments.test_salt` (5 tests) and `NEURODB_PREVIEW=1 make browser` at 1440×900, 768×1024 and 390×844. The audit checked all 144 real validation predictions against measured targets. Local logs are in `artifacts/s07/sources/`, raw lab jobs in `artifacts/s07/real-grid-v1/` and versioned model cards in `artifacts/s07/runs/`.
+- To demonstrate, open Research on the S07 preview at http://127.0.0.1:8007/ and expand the QueryMind Olist and RelBench F1 comparisons. Open **How to connect SALT** for access guidance. Next, reuse the latest published S07 candidate lists for S08.

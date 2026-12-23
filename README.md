@@ -57,12 +57,25 @@ After the research setup above, leave the PostgreSQL lab idle and run these comm
 
 ```sh
 make runtime-grid
+make real-grid
 make train
 make train-replay
 make browser
 ```
 
 Open **Research**, select a seed and expand the validation comparisons and training curves. In **City total**, inspect the evidence to see the model rank beside each eligible order. With no local ranker the same report shows **Rules only**. All model scores are advisory. See [the S07 results and reproducibility guide](docs/11-baselines.md) for the exact split policy, artifact locations and limitations.
+
+`make real-grid` measures the Olist and RelBench F1 workloads in the isolated lab. It resumes from checked local results. In **Research**, compare each QueryMind model with its template median and planner-cost baseline. Smaller errors mean closer predictions. The benchmarks do not change indexes on the main database.
+
+**Optional SAP SALT** requires personal approval through the [publisher’s access form](https://huggingface.co/datasets/SAP/SALT). After reviewing the terms and receiving access, use the project environment from above.
+
+```sh
+.venv-research/bin/python -m pip install -r experiments/salt-requirements.txt
+.venv-research/bin/hf auth login
+make salt
+```
+
+Keep the token in the local login prompt. See [the SALT import guide](docs/10-datasets.md#sap-salt) for authorized local files, schema checks and the limits of the current verification.
 
 ### Approve and restore a change in S05
 

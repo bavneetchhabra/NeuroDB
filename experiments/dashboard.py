@@ -89,6 +89,7 @@ def public_counts(report):
 
 
 def publish_all():
+    from .salt import public_summary
     from .freeze import SEEDS, SOURCES_WITH_DATA, verify_frozen
 
     data = {
@@ -100,7 +101,10 @@ def publish_all():
     fixture = json.loads((HERE.parent / "starter/fixture.json").read_text())
     output = HERE.parent / "apps/web/src/research.local.json"
     output.write_text(
-        json.dumps(dict(cohorts=data, fixture=len(fixture["payments"])), indent=2)
+        json.dumps(
+            dict(cohorts=data, fixture=len(fixture["payments"]), salt=public_summary()),
+            indent=2,
+        )
         + "\n"
     )
     print("Published aggregate counts for", len(data), "seeds")

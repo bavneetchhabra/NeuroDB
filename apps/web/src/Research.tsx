@@ -9,6 +9,7 @@ type Report = {
   samples?: Record<string, Profile>
   cohorts?: Record<string, Record<string, Profile>>
   fixture: number
+  salt?: { train: number; validation: number } | null
 }
 const published = import.meta.glob<Report>('./research.local.json', { eager: true, import: 'default' })[
   './research.local.json'
@@ -17,9 +18,9 @@ const fmt = new Intl.NumberFormat('en-US')
 const total = (counts: Counts) => counts.train + counts.validation + counts.test
 const datasets = [
   ['synthetic', 'Synthetic scale', 'INR captures · link ranking and amount stress'],
-  ['olist', 'Olist', 'BRL payments · amount stress only, no capture clock'],
-  ['rel-f1', 'Stanford RelBench', 'Formula 1 results · constructor links'],
-  ['salt', 'SAP SALT', 'Enterprise sales documents · access required'],
+  ['olist', 'Olist', 'BRL payments · amount stress and runtime'],
+  ['rel-f1', 'Stanford RelBench', 'Formula 1 results · constructor links and runtime'],
+  ['salt', 'SAP SALT', 'Enterprise sales documents'],
 ] as const
 
 export function Research({ back }: { back: () => void }) {
@@ -75,7 +76,15 @@ export function Research({ back }: { back: () => void }) {
                   {info.license} · {info.version.length > 12 ? info.version.slice(0, 8) : info.version}
                 </small>
               </div>
-              {sample ? (
+              {key === 'salt' && published?.salt ? (
+                <div className="sample">
+                  <b>{fmt.format(published.salt.train + published.salt.validation)} documents</b>
+                  <small>
+                    {fmt.format(published.salt.train)} training · {fmt.format(published.salt.validation)}{' '}
+                    validation · Official test excluded
+                  </small>
+                </div>
+              ) : sample ? (
                 <div className="sample">
                   <b>{fmt.format(total(sample.splits))} rows</b>
                   <small>
@@ -95,8 +104,23 @@ export function Research({ back }: { back: () => void }) {
                     ))}
                   </div>
                 </div>
+              ) : key === 'salt' ? (
+                <div className="saltAccess">
+                  <b>Gated · awaiting import</b>
+                  <details>
+                    <summary>How to connect SALT</summary>
+                    <p>
+                      Review the{' '}
+                      <a href={info.source} target="_blank" rel="noreferrer">
+                        publisher’s access terms
+                      </a>{' '}
+                      in your own account. Once authorized, sign in locally and run{' '}
+                      <code>make salt</code>. Credentials stay outside NeuroDB.
+                    </p>
+                  </details>
+                </div>
               ) : (
-                <span>{key === 'salt' ? 'Gated' : 'No local sample'}</span>
+                <span>No local sample</span>
               )}
             </div>
           )

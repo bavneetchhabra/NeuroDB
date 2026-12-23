@@ -39,13 +39,19 @@ const labels: Record<string, string> = {
   q_error: 'Median Q-error',
 }
 const format = (n: number) => n.toLocaleString('en-US')
+const runtimeTitle: Record<string, string> = {
+  synthetic: 'Synthetic',
+  olist: 'Olist',
+  'rel-f1': 'RelBench F1',
+  salt: 'SAP SALT',
+}
 const title = (r: Fit) =>
   r.task === 'amount'
     ? (r.source === 'olist' ? 'Olist · BRL' : 'Synthetic · INR') + ' amount stress'
     : r.task === 'anomaly'
       ? 'DataDNA · receipt anomalies'
       : r.task === 'runtime'
-        ? 'QueryMind · runtime'
+        ? 'QueryMind · ' + runtimeTitle[r.source] + ' runtime'
         : r.source === 'rel-f1'
           ? 'RelBench · constructor links'
           : 'ProofDB · missing receipts'
@@ -202,8 +208,8 @@ export function Training({ seed }: { seed: string }) {
               <Comparison r={r} key={r.task + r.source} />
             ))}
           <p>
-            Real-data runtime models are pending. Each source has only one measured query configuration.
-            SAP SALT remains gated.
+            QueryMind compares predictions against measured PostgreSQL times. Each dataset has a separate
+            fit. Timings depend on this machine and workload.
           </p>
         </>
       )}

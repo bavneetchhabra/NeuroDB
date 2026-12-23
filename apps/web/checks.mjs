@@ -272,7 +272,13 @@ try {
           )
         }
       }
-      assert.match(await el('.source').nth(3).innerText(), /Gated/)
+      if (published.salt) assert.match(await el('.source').nth(3).innerText(), /Official test excluded/)
+      else {
+        assert.match(await el('.source').nth(3).innerText(), /Gated/)
+        await el('.saltAccess summary').click()
+        assert.match(await el('.saltAccess').innerText(), /make salt/)
+        await el('.saltAccess summary').click()
+      }
     }
     const fitted = await readFile(new URL('./src/models.local.json', import.meta.url), 'utf8').then(
       JSON.parse,
@@ -282,6 +288,20 @@ try {
     )
     if (fitted) {
       await p.getByText('Run ' + fitted.id, { exact: true }).waitFor()
+      for (const record of fitted.records.filter(
+        (r) => r.task === 'runtime' && r.state === 'complete',
+      )) {
+        const card = el('[data-fit="runtime-' + record.source + '"]')
+        assert.equal(
+          await card.locator('.fitBar strong').last().innerText(),
+          record.scores.xgboost.mae_ms.toFixed(4) + ' ms',
+        )
+        assert.match(await card.innerText(), /validation measurements/)
+        if (record.source === 'olist') {
+          await card.evaluate((n) => n.scrollIntoView({ block: 'center' }))
+          await photo(p, 'real-runtime-' + width)
+        }
+      }
       const runtime = el('[data-fit="runtime-synthetic"]')
       if (fitted.records.find((r) => r.task === 'runtime')?.state === 'complete') {
         const result = fitted.records.find((r) => r.task === 'runtime')

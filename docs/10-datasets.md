@@ -24,6 +24,29 @@ Metadata confirms sales documents, sales document items, customers, addresses an
 
 Candidate tasks include enterprise field completion, relational classification and SQL joins. Payment terms alone cannot establish that a payment was captured. [RelBench rel-salt](https://huggingface.co/datasets/stanford-star/relbench-v2-extra/blob/main/rel-salt/manifest.yaml) and SAP SALT belong to one source family. Never treat one as an independent test of the other.
 
+#### Optional authorized import
+
+The public [revision metadata](https://huggingface.co/api/datasets/SAP/SALT/revision/e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8?blobs=true) supplies the SHA-256 digests in `experiments/sources.json`. The importer reads only `I_SalesDocument_train.parquet` and `I_SalesDocumentItem_train.parquet`. It leaves the official test release, customer, address and prejoined files alone. No authorized rows have been verified for the recorded run.
+
+Complete the research setup in [README](../README.md#research-datasets) first. If you accept the publisher’s terms, obtain access using your own Hugging Face account. Use the local login prompt for a read token with access to SAP/SALT. Keep credentials out of project files and chat.
+
+```sh
+.venv-research/bin/python -m pip install -r experiments/salt-requirements.txt
+.venv-research/bin/hf auth login
+make salt
+```
+
+If you already have both authorized original files at the pinned revision, use these commands instead. Replace the directory with the folder containing both files.
+
+```sh
+.venv-research/bin/python -m experiments.salt --local /path/to/authorized/files
+make salt
+```
+
+The importer checks the hashes, preserves raw files and verifies document IDs, creation dates and unique document/item pairs using the [published schema](https://github.com/SAP-samples/salt/blob/main/images/schema.svg). Missing keys, orphan items, changed bytes and unsupported schemas stop the import. It splits the official training portion at the 80th percentile of creation dates, keeping complete days together. Only the earlier partition supplies lab rows. Each row contains a numeric day offset and item count. The separate SQL split tests predictions on unseen query configurations. The fixed day windows require at least 306 days between the earliest document and the cutoff.
+
+`make salt` runs import, the isolated PostgreSQL workload and local training. A verified cache needs no further download. Research receives aggregate counts and measured validation results only. The normal demo and public-source grids need no Hugging Face login. Run `.venv-research/bin/python -m unittest -v experiments.test_salt` with the optional dependency to exercise the gate and importer on artificial Parquet tables.
+
 ### Stanford RelBench
 
 [Stanford RelBench](https://star-project.stanford.edu/relbench/) distributes multiple databases. Apache-2.0 covers the tooling. The [v1 dataset card](https://huggingface.co/datasets/stanford-star/relbench-v1) separates the conversion terms from the upstream data licenses. The [v1 license register](https://huggingface.co/datasets/stanford-star/relbench-v1/blob/main/STATS/databases.parquet) identifies the selected Ergast rel-f1 data as [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). Recheck every additional database independently.
@@ -87,13 +110,15 @@ Use `experiments.freeze.location(source, seed)` and `verify_frozen` for the sele
 - **Synthetic** uses the research-v1 random stream, separate from the scale-v1 demo even for identical seed numbers. The frozen calendar covers 90 days split at day offsets 54 and 72. Each link, retry or swapped pair stays on one day. The standard observed copy targets 5% missing links with competing unpaid orders, 1% repeated records, 1% same-day plausible swaps and 1% amount changes. Each manifest records achieved counts and rates. Separate 1% and 15% missing-link variants support stress testing. Unseen-merchant controls reserve M19 and M20 for chronological test rows and omit those merchants during training and validation.
 - **Shared amount stress** uses only the observed amount, with a tenfold multiplier on a seeded 1% sample per split rounded down. Use shared_observed for Olist and synthetic data. Join event keys only inside the evaluation or training-loss code. Fit transformations separately per source on training data. Compare at the same review budget. Keep BRL centavos and INR paise distinct.
 - **Relational inputs** keep masked Olist order links out of the feature projection and omit purchase day entirely. For rel-f1, event, race, driver and constructor keys identify nodes only. Build history strictly before the prediction day. The audit exercises both graph directions, hidden links, sibling groups, future rows, remapped identifiers and shuffled rows. Each model still needs its own feature and split audit before fitting.
-- **SALT** and the related rel-salt projection remain excluded. Their public metadata informs the schema plan only. An authorized release, legal terms review, pinned checksums and independent validation of normalized keys and publisher splits are still required for import.
+- **SALT** and rel-salt remain outside cohort-v2. The opt-in SALT import has its own manifest and supports only the QueryMind document workload. Publisher rows, schema and task suitability remain unverified until authorized import.
 
 ### Source-specific QueryMind measurements
 
-The offline worker accepts just two projections of training rows through stdin. Olist compares a fixed BRL-cent range from 10,000 inclusive to 10,500 exclusive grouped by method, with or without a B-tree on brl_cents. The rel-f1 query counts results by day in 2003, with or without a B-tree on race_day. Neither workload accepts SQL, arbitrary URLs or a target database. The web service keeps Q1–Q3 as its only report templates.
+The original S06.5 trials use two projections of training rows through stdin. Olist compares a fixed BRL-cent range from 10,000 inclusive to 10,500 exclusive grouped by method, with or without a B-tree on brl_cents. The rel-f1 query counts results by day in 2003, with or without a B-tree on race_day. Neither workload accepts SQL, arbitrary URLs or a target database. The web service keeps Q1–Q3 as its only report templates.
 
-The source worker reuses the marker and cluster checks, lab lock, separate read account, placebo, full ordered row equality and 30 alternating measured pairs. A seeded COPY of 128 training rows measures write cost on each disposable table. These batches differ from the synthetic lab's insert workload. Each source configuration forms one timing group across seeds. The six replicates give two real query shapes, insufficient for a general runtime model. Keep all repeats in the same partition. Use the raw logs for diagnostics, never as pre-execution features.
+The source worker reuses the marker and cluster checks, lab lock, separate read account, placebo, full ordered row equality and 30 alternating measured pairs. A seeded COPY of 128 training rows measures write cost on each disposable table. These batches differ from the synthetic lab's insert workload. Each source configuration forms one timing group across seeds. Those six replicates check integration. S07 measures separate grids for fitting. Keep all repeats in the same partition. Use the raw logs for diagnostics, never as pre-execution features.
+
+For the S07 regressors, run `make real-grid` after `make research` with the lab idle. The worker accepts only fixed workload keys from [real_workloads.py](../apps/api/neurodb/real_workloads.py). The Olist input contains payment amount and method. The rel-f1 input contains race day. All inputs come from verified training projections. Each source has 52 SQL configurations per seed, including four reserved for S09. A retry checks existing results and runs missing jobs. Use `make train`, `make research-audit` and `make train-replay` to publish and verify the [validation results](11-baselines.md). Local timings and failures stay under `artifacts/s07/real-grid-v1/`.
 
 ## S06.5 completion criteria
 

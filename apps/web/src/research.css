@@ -168,3 +168,15 @@
     font-size: 12px;
   }
 }
+.saltAccess summary {
+  padding: 8px 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.saltAccess a {
+  color: var(--ink);
+}
+.saltAccess code {
+  white-space: nowrap;
+}
