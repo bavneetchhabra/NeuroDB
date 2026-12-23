@@ -42,3 +42,7 @@ One screenshot of two witnesses, one short demo video, the ER diagram, reproduci
 - [Microsoft Research · Query Performance Regression](https://www.microsoft.com/en-us/research/publication/understanding-and-detecting-query-performance-regression-in-practical-index-tuning/) for adverse effects of index selection.
 
 The integration and the paired experiment are proposed student contributions. Prior work exists on all three component problems. The teaching data and thresholds are constructed here, independent of these papers.
+
+## S06.5 · [Dataset integration](10-datasets.md)
+
+Show the Research screen and identify the sample unit, license, source revision and exclusions. Explain why injected errors on real records do not measure naturally occurring fraud. Compare matched real and synthetic results only after evaluation and show failed trials.

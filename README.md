@@ -36,6 +36,10 @@ Setup generates private passwords once. Keep .env paired with the database volum
 
 The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s05/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
 
+### Research datasets
+
+Open **Research** in the workspace to inspect available sample sizes and training status. Follow [the S06.5 source guide](docs/10-datasets.md) to download verified Olist and Stanford RelBench inputs, prepare separate clean and masked copies, check PostgreSQL compatibility and build the aggregate view. SAP SALT requires publisher-authorized access. Normal setup and CI work offline from these sources. Training and runtime comparisons are scheduled after the S06 lab and S06.5 data gates.
+
 ### Approve and restore a change in S05
 
 For an existing S04 installation, run `python3 infra/setup.py && make web && make demo`. Setup appends missing credentials and preserves existing passwords. Migration 0004 gives a separate login permission to append decisions and move the head. The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN is reserved for S06. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
@@ -113,6 +117,7 @@ Use the next message in [CODEX_PROMPTS.md](CODEX_PROMPTS.md) when its prerequisi
 | [07 · Quality](docs/07-quality.md) | Acceptance tests, risks, local setup and troubleshooting |
 | [08 · Presentation](docs/08-presentation.md) | Demo script, interview notes, sources and next features |
 | [09 · Liquid glass](docs/09-ui.md) | Visual reference, interaction requirements and screenshot checks |
+| [10 · Dataset integration](docs/10-datasets.md) | S06.5 sources, licenses, sample sizes and split audits |
 | [SQL sketch](contracts/schema.sql) | Proposed PostgreSQL schema for migrations |
 | [Queries](contracts/queries.sql) | Fixed query catalog with named parameters |
 | [OpenAPI](contracts/openapi.json) | Proposed HTTP routes and request/response models |
@@ -121,6 +126,6 @@ Use the next message in [CODEX_PROMPTS.md](CODEX_PROMPTS.md) when its prerequisi
 
 ### Scope and cost
 
-One developer, roughly 10–12 hours a week for 16 weeks, one synthetic e-commerce schema, local services. No paid APIs, cloud accounts, real transactions or GPU required for the bounded version. Reserve a smaller graph sample on CPU. If constrained, finish S01–S06 and a small S07/S08 comparison before adding infrastructure. The portable demo uses SQLite in memory exclusively as a teaching aid. PostgreSQL supplies actual plans and concurrency tests for the final application.
+One developer, roughly 10–12 hours a week for 16 weeks, one synthetic teaching schema, separate offline research projections and local services. No paid APIs, cloud accounts, real transactions or GPU required for the bounded version. Reserve a smaller graph sample on CPU. If constrained, finish S01–S06.5 and a small S07/S08 comparison before adding infrastructure. The portable demo uses SQLite in memory exclusively as a teaching aid. PostgreSQL supplies actual plans and concurrency tests for the final application.
 
 NeuroDB is a working title. Check naming availability before publishing. The proposed contribution is testable. Global novelty and performance gains are unverified.

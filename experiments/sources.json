@@ -1,0 +1,28 @@
+{
+  "olist": {
+    "version": "2",
+    "license": "CC BY-NC-SA 4.0",
+    "source": "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce",
+    "files": {
+      "olist.zip": "967e41e04fc306fe604e2a693f488995a8b41e5047418f8a5c8e4abd6deca784"
+    }
+  },
+  "rel-f1": {
+    "version": "21d7284df2a9621c71f21bc4a1a30b7e8effb8dd",
+    "license": "CC BY-NC-SA 3.0 (Ergast)",
+    "source": "https://huggingface.co/datasets/stanford-star/relbench-v1/tree/main/rel-f1",
+    "files": {
+      "constructors.parquet": "7c142c0b72ec1addf452211aad9db7c6634b5485338d47544c563b9c5801ead5",
+      "drivers.parquet": "d09e98acbb33993167a5b73144259a06c16a57ca2af66889ec3f06a34bd88475",
+      "races.parquet": "65411ff4f44c9d0af59be72c5fc55fb02fcdfd7aa0106e58309a2928dc04b71b",
+      "results.parquet": "33baa4732c7360500f9cefb9a0b1653ef216f33c54d95c7de4738a2199e23f6f"
+    }
+  },
+  "salt": {
+    "version": "e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8",
+    "license": "CC BY-NC-SA 4.0 (dataset card)",
+    "source": "https://huggingface.co/datasets/sap-ai-research/SALT",
+    "gated": true,
+    "files": {}
+  }
+}

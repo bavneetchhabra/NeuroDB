@@ -80,3 +80,7 @@ Each event includes the actor, action, UTC time, resulting head_version and deta
 
 ### Error envelope and behavior
 Return a machine code, short message and request ID. 401 missing/invalid credentials, 403 wrong role, 404 unknown scoped resource, 409 stale head, conflicting request reuse or unavailable action, 422 invalid inputs, 503 unavailable storage or benchmark worker. A feasible-set failure is a valid analytical answer with state unresolved. Treat it separately from system errors. Never log credentials, stack traces in responses or withheld labels. Jobs go queued → running → complete, failed or cancelled. Do not cancel a completed job or reuse its samples for a different run.
+
+## S06.5 · [Dataset integration](10-datasets.md)
+
+The Research screen reads a local aggregate at build time. It contains a seed, train/validation/test sample counts and mask counts by approved source key. No source tables or labels travel through the report API. Keep future training history and performance summaries versioned and linked to experiment IDs.

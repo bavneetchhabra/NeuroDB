@@ -5,3 +5,5 @@ Use https://liquid-liquid-glass-landing-page-with-real-refract-v1.21st.app as th
 Avoid a generic AI-generated website. No stock admin layout, repetitive card grids, fake metrics, filler sections or decorative buttons. Make the One Receipt Challenge the centerpiece of the demo. Keep SQL, charts, tables and amounts crisp. Compare rendered screenshots with the reference at desktop and mobile sizes, test interactions and fix visible mismatches.
 
 Start with S01 only. Record the design requirements now and implement the interface from S02 onward. Run the tests, update STATUS.md and explain the result in simple language. If the reference is unavailable, use the detailed visual brief and identify anything you could not verify.
+
+Preserve the S06.5 real and synthetic dataset gate before S07. Read docs/10-datasets.md for approved sources, provenance checks, split isolation and measured reporting.

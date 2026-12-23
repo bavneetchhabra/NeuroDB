@@ -66,3 +66,7 @@ Load starter/fixture.json into an empty dataset. Map id to order_id/payment_id, 
 
 ### Isolation and performance
 Keep analysis and benchmark credentials separate. Initialize the worker from a generated fixture or a synthetic snapshot under a unique local lab identifier. Provision an identical dataset, overrides and planner statistics for both variants. Copy no labels, reviewer tokens or application credentials. Choose the target from server configuration, verify the lab marker and separate instance, and abort if endpoints coincide. Run the fixed read report under a restricted connection and an explicit statement timeout. Use a dedicated DDL account only inside the lab. Return metrics only. No SQL strings in the job API.
+
+## S06.5 · [Dataset integration](10-datasets.md)
+
+Offline adapters read source-specific files under artifacts/datasets. The API has no mount for raw, clean or private evaluation data. Publish only audited aggregates for the browser build. Test observed projections in temporary PostgreSQL tables. Pass authorized benchmark projections only to the separate S06 worker.

@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S06. S01 through S05 passed local checks.
+**Next target** S06. S01 through S05 passed local checks. Complete [S06.5](docs/10-datasets.md) after the isolated lab and before S07 training.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -13,13 +13,14 @@
 | S04 | One Receipt Challenge | Verified locally | T11, T12, T25, 64 seeded comparisons and Chrome at three sizes |
 | S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
 | S06 | QueryMind | Planned | paired measurements and equality |
+| S06.5 | Real and synthetic dataset integration | Preliminary checks complete, gate open | Olist and rel-f1 verified locally. SALT access pending. Finish synthetic controls and lab integration after S06. |
 | S07 | ML baselines | Planned | held-out evaluation |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
 | S09 | Evidence report | Planned | experiment bundle |
 | S10 | Release | Planned | independent setup rehearsal |
 
 ## Instructions for resuming development
-Resume at the next unverified gate and follow the S01–S10 sequence in docs/06-milestones.md. Continue through S10 without pausing for routine milestone approval unless genuinely blocked.
+Resume at the next unverified gate and follow the S01–S10 sequence including S06.5 in docs/06-milestones.md. Continue through S10 without pausing for routine milestone approval unless genuinely blocked.
 
 - At each milestone, run the relevant tests, verify frontend and backend integration, fix failures and incomplete features, then rerun the checks. Update this file with verified results, limitations and the next action before moving on. If interrupted, preserve work in progress and record the exact restart point.
 - Preserve the Liquid Glass design and browser checks in docs/09-ui.md throughout. Implement every planned feature, including training and evaluating genuine ML and deep learning models. Keep measured results and limitations visible.
@@ -78,3 +79,12 @@ Append date, milestone, change summary, commands and outcomes, blockers, decisio
 - Ran make demo on the existing 0003 volume and make test on fresh PostgreSQL 17. T13 observed both transactions waiting on the same head, then one v1 and one 409. T14 replayed the saved event after the head moved and rejected changed bodies. T15 raised an exception from an audit trigger after inserting an override. No new version, override, event or head change survived. T16 reproduced v0 in v4 and v3 in v5. T17 verified 401 and 403 with unchanged state. T30 retained the original ₹10,000 run after a new ₹10,600 join. Also checked wrong dataset, newly occupied raw order, defer followed by final decision, and repeated final decision rejection.
 - Passed 34 portable tests, PostgreSQL integration, make web, make browser and make review-browser. Isolated Chrome review flows at 1440×900, 768×1024 and 390×844 used keyboard controls, axe, a lost response after commit, retry with the original UUID, comparison, exclusion and restore. Simulated stale response tested reload with selected filters. Reviewed translucent proposal and timeline screenshots. Phone comparisons stack. The demo dataset received no review writes from the test. Logs are in artifacts/s05/. Hosted CI, physical devices and screen readers remain unverified.
 - Next is S06, the isolated PostgreSQL QueryMind lab. The operator credential is reserved for its job routes.
+
+### 2026-12-23 · Dataset plan and S06.5 preliminary checks
+
+- Added docs/10-datasets.md, the license and schema register, S06.5 prompt, T31–T35, offline scripts, PostgreSQL staging schemas, training and evaluation requirements and a Liquid Glass Research screen. The milestone sequence remains S06 → S06.5 → S07 → S08 → S09 → S10. The Research view currently publishes local aggregate counts. Training history and performance remain pending real runs.
+- Verified the Olist Kaggle v2 archive and four Stanford RelBench v1 rel-f1 tables at revision 21d7284d. Olist contains 99,441 orders and 103,886 payment rows. Nine zero amounts were excluded from the positive-value projection. The 2,961 orders with multiple positive payments require a separate model from the teaching fixture. Payment amounts remain in BRL centavos. RelBench has 26,080 results across 1,101 races and is a separate relational task.
+- Checked SAP's repository, gated release metadata and the RelBench rel-salt manifest. The direct data card declares CC BY-NC-SA 4.0 and requires account consent. The repository LICENSE differs. No consent was provided and no SALT records were downloaded. Actual SAP key and row checks remain pending authorized access. Do not count rel-salt as an independent source.
+- Ran experiments.download, experiments.prepare, experiments.explore, experiments.dashboard and experiments.check_postgres. Olist and rel-f1 have separate original, clean, observed and evaluator-only copies. Seeds 42, 73 and 101 masked 5,140 / 5,213 / 5,162 Olist links and 1,211 / 1,305 / 1,295 constructor links. Each seed preserved grouped chronological partitions. PostgreSQL 17 accepted the observed copies in temporary tables and matched counts before rollback. See ignored artifacts/s06_5/ for EDA and staging logs. No QueryMind timing is inferred from an import.
+- Passed make test with 38 portable tests and the PostgreSQL integration flow. Verified a clean web build without local summaries and the populated build. Checked the bundle for credentials and private field names. make browser passed with Research and prior flows at 1440×900, 768×1024 and 390×844. Reviewed desktop and phone Research captures in artifacts/s05/. Only source references and code are tracked. Local data, labels, profiles and credentials stay ignored.
+- Resume with S06. Use actual paired PostgreSQL executions and equal result checks. Then finish S06.5 with scale-generated synthetic controls, cross-source eligibility checks and reproducible workload inputs. Fit the S07 baselines and S08 GraphSAGE only after those gates. Keep held-out performance for S09. No models have been trained or scored in this work.

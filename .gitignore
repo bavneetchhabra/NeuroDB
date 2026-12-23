@@ -17,3 +17,10 @@ private_truth/
 *.joblib
 *.log
 .DS_Store
+# Local research sources, model exports and dashboard aggregates
+/data/
+/datasets/
+/apps/web/src/research.local.json
+*.parquet
+*.onnx
+.venv-research/

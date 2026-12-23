@@ -1,3 +1,4 @@
+import { Research } from './Research'
 import { ReviewDesk } from './ReviewDesk'
 import { Challenge } from './Challenge'
 import { api, money } from './client'
@@ -31,7 +32,7 @@ export type Run = {
   omitted_paise: number
   warnings: string[]
 }
-export type View = 'results' | 'sql' | 'review' | 'timeline' | 'challenge'
+export type View = 'results' | 'sql' | 'review' | 'timeline' | 'challenge' | 'research'
 type Props = {
   template: Template
   select: (t: Template) => void
@@ -205,6 +206,7 @@ function Report({
     show('results')
     document.getElementById('reports')?.focus()
   }
+  if (view === 'research') return <Research back={back} />
   if (view === 'challenge' || view === 'review' || view === 'timeline') {
     if (run?.request.template === template) {
       if (view === 'challenge') return <Challenge key={run.id} run={run} exit={back} />
@@ -434,6 +436,9 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
           <button aria-pressed={view === 'timeline'} onClick={() => show('timeline')}>
             <small aria-hidden="true">↶</small> Timeline
           </button>
+          <button aria-pressed={view === 'research'} onClick={() => show('research')}>
+            <small aria-hidden="true">◎</small> Research
+          </button>
           <label className="mobile">
             Report
             <select
@@ -441,7 +446,13 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
               onChange={(e) => {
                 const value = e.target.value
                 if (value === 'challenge') select('Q1')
-                if (value === 'challenge' || value === 'review' || value === 'timeline') show(value)
+                if (
+                  value === 'challenge' ||
+                  value === 'review' ||
+                  value === 'timeline' ||
+                  value === 'research'
+                )
+                  show(value)
                 else {
                   select(value as Template)
                   show('results')
@@ -456,6 +467,7 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
               <option value="challenge">One Receipt Challenge</option>
               <option value="review">Review</option>
               <option value="timeline">Timeline</option>
+              <option value="research">Research</option>
             </select>
           </label>
         </aside>

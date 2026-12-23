@@ -6,7 +6,7 @@ Start with Python 3.12 and the standard-library reference tests. The planned app
 Proposed environment names: APP_DATABASE_URL, MIGRATION_DATABASE_URL, LAB_DATABASE_URL, REVIEWER_TOKEN, OPERATOR_TOKEN, LOCAL_ONLY, MODEL_DIR and RUN_DIR. Put example names and generation instructions in .env.example at S01. Resolve each scoped value only in the relevant service. Use separate random local tokens. Never commit a populated .env. Use loopback for demo ports. Do not request access to real production databases. Run no actual money movement or external deployments. A wider deployment requires a separate access and security review.
 
 ### Planned developer commands
-The following commands are a target interface for Codex to create. Only starter/demo.py and the reference unittest command are available now.
+The following commands are a target interface for Codex to create. See README.md for implemented commands and docs/10-datasets.md for optional offline data preparation.
 
 | Command to create | Contract |
 |---|---|
@@ -54,6 +54,11 @@ Document a direct equivalent for each target on Windows. Use an empty fresh loca
 | T28 | Issue outside city after plausible relinking | Retained until ruled out by evidence |
 | T29 | Unsupported partial capture or contradictory receipt | Manual review with reason |
 | T30 | Ask for a report after approval | Old run pinned, new run uses selected head |
+| T31 | Changed file or gated dataset | Abort before processing, preserve original bytes, no implicit access |
+| T32 | Duplicate key, invalid amount, orphan or invalid time | Reject or count exclusions under the source protocol |
+| T33 | Split and mask audit | No group crosses partitions, hidden siblings or reverse targets remain inaccessible |
+| T34 | Staging and serving | PostgreSQL row and missing-link counts match, no private data in the web bundle |
+| T35 | Research reproducibility | Repeat seed and compare profiles, validate source eligibility and measured logs before displaying metrics |
 
 ## Release and troubleshooting
 - Run backend unit and integration checks, frontend typecheck/build and browser flows with the miniature case. CI must not contact third-party data stores or require private evaluation files.

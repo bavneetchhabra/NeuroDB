@@ -250,6 +250,16 @@ try {
     await click('.actions .glass')
     await result('₹10,000')
     await result('₹1,600')
+    if (width === 390) await el('.mobile select').selectOption('research')
+    else await p.getByRole('button', { name: 'Research', exact: true }).click()
+    await el('.research').waitFor()
+    assert.equal(await el('.source').count(), 4)
+    assert.match(await el('.research').innerText(), /No training runs published/)
+    await photo(p, 'research-' + width)
+    await audit(p)
+    await click('.research button')
+    await result('₹10,000')
+    await el('#reports').evaluate((n) => n.scrollIntoView())
     await photo(p, 'workspace-' + width)
     assert(
       (await el('.palette').boundingBox()).y >=

@@ -41,3 +41,7 @@ DataDNA finds questionable evidence. ProofDB explains the range of possible answ
 
 ### Guard against scope creep
 Start with a closed world of single-capture INR orders. Every genuine payment maps to one eligible order, each order has at most one captured payment, and orders may be unpaid. Exclude refunds, cross-currency trades, partial payments, split settlements and many-to-many matches. Mark unsupported data clearly. A plausible reconstruction has no authority over the original record. Label working title and untested claims accordingly.
+
+## S06.5 · [Dataset integration](10-datasets.md)
+
+The Research view tracks dataset provenance, sample sizes and split counts for synthetic and real sources. Add training history and measured model performance as runs finish. Separate native labels from injected errors.

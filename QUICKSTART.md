@@ -19,7 +19,7 @@
 - **Signature feature** — Give an interviewer exactly one receipt to inspect. Show two valid database states that disagree, then measure how much their answer shrinks the selected total's range. Explain why a smaller transaction can matter more. Add a blind randomized replay.
 - **Stack** — Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 17, React with TypeScript, Docker Compose. Later add scikit-learn, XGBoost and GraphSAGE in PyTorch Geometric. Standard-library SQLite is for the portable example only. No separate graph database, cloud account or LLM is needed.
 - **Integrity** — Source stays unchanged. Keep observed, hypothetical and approved totals separate. A model ranks suggestions. Only reviewed evidence creates a new version. Tune only a disposable copy and reject any change in returned rows.
-- **Order of work** — S01 seed and tests, S02 UI and reports, S03 detection and alternatives, S04 challenge, S05 review and history, S06 SQL experiments, S07 classical ML, S08 graph model, S09 evaluation and evidence, S10 release. Finish one gate at a time.
+- **Order of work** — S01 seed and tests, S02 UI and reports, S03 detection and alternatives, S04 challenge, S05 review and history, S06 SQL experiments, [S06.5 real and synthetic dataset integration](docs/10-datasets.md), S07 classical ML, S08 graph model, S09 evaluation and evidence, S10 release. Finish one gate at a time.
 
 ## Exact reference case
 

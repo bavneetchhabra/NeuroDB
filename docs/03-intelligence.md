@@ -56,3 +56,7 @@ For Q1/Q2 test the single fixed index candidate (dataset_id, captured_at) on cap
 3. Exclude two warm-ups per variant. For the final report use 30 measured pairs on the same machine, swapping execution order AB then BA on two equivalent lab copies. Time with a monotonic clock until all rows are fetched. Label this warm client elapsed time. Use EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) separately for plan evidence on the isolated read workload. Do not mix instrumented timing with elapsed readings.
 4. Record median, nearest-rank p95 (sorted index ceil(.95*n)-1), sample size, index size, build time and separate repeated seeded insert timings on disposable copies. Run a placebo workload too. Preserve failures and timeouts.
 5. Suggested configurable demo criterion: equal output, median gain at least 10%, p95 deterioration no more than 5%, write slowdown at most 15% and added storage at most 50 MiB. Mark missing measurements inconclusive. Gain = 100 × (baseline - candidate) / baseline. Skip invalid nonpositive baselines. Present thresholds as design choices. Show the actual measurements even if the index loses.
+
+## S06.5 · [Dataset integration](10-datasets.md)
+
+The INR, unique capture and 30-minute assumptions apply to compatible synthetic data. Olist supports multiple payments per order. SAP SALT and RelBench require their own tasks. Keep learned score comparisons within compatible cohorts. Use real isolated PostgreSQL trials for every runtime label.

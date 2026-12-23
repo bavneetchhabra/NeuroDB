@@ -1,0 +1,82 @@
+# 10 · Real and synthetic data
+
+S06.5 follows the S06 PostgreSQL lab and precedes any S07 fit. Early source checks are available now. This milestone owns the connection between each licensed release, the task it can support, the observed inputs and the offline evaluator. The local Campus Store experience must keep working without internet access or third-party datasets.
+
+## Source register
+
+Checked on 23 December 2026. [The source registry](../experiments/sources.json) pins revisions and file digests. This project uses the following releases for local, non-commercial academic research. Keep source credits, license links, a description of transformations and usage restrictions with derived data. Review redistribution rights, including ShareAlike obligations, before sharing derivatives or weights. Do not commit source rows or model files.
+
+### Olist Brazilian E-Commerce
+
+[Olist on Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) identifies release 2 as [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). [Kaggle metadata](https://www.kaggle.com/api/v1/datasets/view/olistbr/brazilian-ecommerce) and the archived CSV headers were checked. The pinned archive digest records the locally retrieved bytes. A change needs a fresh provenance review.
+
+Join orders to payments by order_id. Require unique orders, a unique (order_id, payment_sequential) per payment and valid order references. Convert decimal payment_value to integer BRL centavos. Preserve installments and multiple payments as business observations. Keep the nine zero-value rows in the original archive and exclude them from this positive-value experiment. Ignore customer names, coordinates, free text and review content.
+
+The source lacks independent payment capture timestamps and a single payment-level seller. Order purchase day supports splitting and exploratory analysis only. It is derived through the hidden order link and is forbidden as a payment-side feature or candidate filter. Avoid seller IDs inferred through the missing join. No substitution of order approval time for capture time, no currency relabeling and no forced 30-minute rule.
+
+Suitable tasks include grouped payment anomaly experiments and offline SQL workloads. For link ranking, first validate an independent order-side candidate pool using visible information available at the chosen prediction point. Measure candidate recall. If a fair pool cannot be defined, record the task as unsupported. Never add back the true order.
+
+### SAP SALT
+
+[SAP's repository](https://github.com/SAP-samples/salt) points to [the gated Hugging Face release](https://huggingface.co/datasets/sap-ai-research/SALT). The [dataset metadata](https://huggingface.co/api/datasets/sap-ai-research/SALT) declares CC BY-NC-SA 4.0. The [repository license text](https://github.com/SAP-samples/salt/blob/main/LICENSE) says CC BY-NC 4.0. Keep the distinction in the manifest and check the accepted release terms before importing. The publisher requires login and consent to share account information. The automatic downloader stops before requesting gated files. Never use a mirror to bypass that choice.
+
+Metadata confirms sales documents, sales document items, customers, addresses and a prejoined representation. Start with the normalized tables and the official train/test split. Map document to items, item to customer roles and customer to address only where the release permits it. Validate actual keys, time zones and nullability after authorized download. Exclude personal and address attributes. Keep the joined representation out of masked tasks to avoid duplicate answer columns.
+
+Candidate tasks include enterprise field completion, relational classification and SQL joins. Payment terms alone cannot establish that a payment was captured. [RelBench rel-salt](https://huggingface.co/datasets/stanford-star/relbench-v2-extra/blob/main/rel-salt/manifest.yaml) and SAP SALT belong to one source family. Never treat one as an independent test of the other.
+
+### Stanford RelBench
+
+[Stanford RelBench](https://star-project.stanford.edu/relbench/) distributes multiple databases. Apache-2.0 covers the tooling. The [v1 dataset card](https://huggingface.co/datasets/stanford-star/relbench-v1) separates the conversion terms from the upstream data licenses. The [v1 license register](https://huggingface.co/datasets/stanford-star/relbench-v1/blob/main/STATS/databases.parquet) identifies the selected Ergast rel-f1 data as [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). Recheck every additional database independently.
+
+Use the [rel-f1 manifest](https://huggingface.co/datasets/stanford-star/relbench-v1/blob/main/rel-f1/manifest.yaml) and pinned races, results, drivers and constructors. Check resultId uniqueness, driverId, raceId and constructorId membership and matching race dates. Mask constructor links by complete race. Exclude driver names, demographics, final positions, laps, points and same-race outcomes from training features. Use only historical participation and available pre-race context. Respect the 2005 and 2010 temporal boundaries. This custom task evaluates relational generalization separately from both receipt accuracy and official RelBench leaderboards.
+
+### Synthetic inputs
+
+Keep the deterministic teaching fixture, blind evaluation cases and scale generator separate. Apply the [generation protocol](05-research.md) to independent train, validation and test cohorts. Use the synthetic generator for complete payment truth, collision tests and controlled stress. For a comparable Olist anomaly experiment restrict both branches to shared observable fields, equivalent injected error definitions and equal review budgets. Use a source-specific baseline when a shared task is impossible.
+
+## Reproduce the early checks
+
+Use a local Python 3.12 or 3.13 environment with curl and the separately pinned Parquet reader. The Olist reader uses only the standard library. Run from the project root. No dataset download runs during normal setup or CI.
+
+```sh
+python3 -m venv .venv-research
+.venv-research/bin/python -m pip install -r experiments/requirements.txt
+.venv-research/bin/python -m experiments.download olist
+.venv-research/bin/python -m experiments.download rel-f1
+.venv-research/bin/python -m experiments.prepare olist --seed 42
+.venv-research/bin/python -m experiments.prepare rel-f1 --seed 42
+.venv-research/bin/python -m experiments.explore --seed 42
+.venv-research/bin/python -m experiments.dashboard --seed 42
+make web
+make test
+.venv-research/bin/python -m experiments.check_postgres --seed 42
+```
+
+Downloads reuse only verified bytes. Preparation refuses to overwrite a previous seed. To repeat an existing audit run only the dashboard and PostgreSQL checks. For another replicate prepare both sources with another seed. Installation on Windows uses the environment's Scripts/python.exe. The live dashboard reads only aggregate counts at build time. Rebuild after publishing.
+
+Under ignored `artifacts/datasets/<source>/<revision>/`, raw contains original bytes. Each prepared directory contains source counts, clean projections, separately masked observed copies and private truth. The [temporary PostgreSQL schemas](../contracts/research.sql) represent the observed projections. The check copies only observed files into testdb, validates types and counts, then rolls back. These inputs stay outside the report service and its review credentials.
+
+### Observed local profile for seed 42
+
+| Source | Raw input | Retained rows | Train | Validation | Test | Masked links |
+|---|---|---:|---:|---:|---:|---:|
+| Olist | 99,441 orders and 103,886 payments | 103,877 | 62,326 | 20,775 | 20,776 | 5,140 |
+| RelBench rel-f1 | 1,101 races and 26,080 results | 26,080 | 18,469 | 1,854 | 5,757 | 1,211 |
+| SAP SALT | Access pending | — | — | — | — | — |
+
+Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. No model performance has been measured.
+
+## S06.5 completion criteria
+
+1. Keep original checksums and a versioned transformation manifest. Check primary and foreign keys, units, missingness, duplicates, joined coverage, cardinalities, time ranges, distributions, exclusions and drift across splits. Record counts before and after cleaning. Treat a malformed or changed file as unavailable.
+2. Freeze splits before corruption and fitting. Keep each order, race, linked retry or swap pair in one split. Preserve publisher splits and derive validation from training only. Test unseen entity groups separately. Group all timings of one query configuration together.
+3. Persist seeded masks and achieved error rates. Keep raw and clean copies, answer IDs, private truth and any alternative representation of a target away from the app, graph and feature pipeline. Only offline training loss may consume training targets. Evaluator-only labels and test metrics stay sealed until S09. Verify forward, reverse, duplicated and future-edge removal plus row-order and identifier scrambling.
+4. Validate staging in PostgreSQL. Prepare approved source-specific lab templates for QueryMind. Actual paired client execution measurements, full result equality, plans and overhead logs are mandatory. Keep failed, timed-out and slower trials. A successful import supplies no timing label.
+5. Publish audited aggregate source, revision, license, split counts, masks, eligibility and limitations to Research. Keep access failures visible. Complete the synthetic scale generator and at least three seeds for paired comparisons. Record exclusions for unavailable sources. No mandatory dependency on a gated dataset for the local demo.
+
+## S07 through S10
+
+- S07 fits rule baselines, Isolation Forest and XGBoost on suitable observed inputs. Use training-only encoders and genuinely measured PostgreSQL labels for runtime regression. Compare within-source and cross-source evaluation only on the same task, features, budget and metric. Report missing candidate coverage and uncertainty over seeds.
+- S08 trains real GraphSAGE models with time-specific graph slices. Compare against the same classical candidate sets and splits. Keep the stronger validation baseline. No model approves corrections.
+- S09 opens frozen held-out partitions once. Separate synthetic data, real records with injected errors and native publisher tasks. Never pool incompatible accuracies. Log run ID, source revision, seed, task, split, sizes, exclusions, model, hardware, epochs, duration, validation history, held-out metrics and failure reason. Preserve negative outcomes.
+- S10 checks that Research and exports match the run logs and that missing models, gated sources and offline mode remain usable. Package only code, manifests, instructions and permitted summaries.

@@ -10,9 +10,10 @@ One student, roughly 160–190 hours, with an optional second contributor on the
 | S04 | 6–7 | Scoring, two witnesses, challenge and interactive evidence | P3 wins by INR 600, P2 by zero. Both possible P3 answers tested. Selecting P2 leaves range unchanged. |
 | S05 | 8 | Reviewer role, versioned corrections and restore | v0 unchanged, concurrent edits conflict, replay safe and restore creates a new head. |
 | S06 | 9–10 | Generated benchmark data, isolated worker, index comparison | Two plans, measured timings, correct equality check, slowdown and cancellation paths. No source index change. |
-| S07 | 11–12 | Seeded corruption, clean splits, ML baselines, optional model loading | Reproducible metrics and confidence disclaimers. Correct fallback when artifact missing. |
+| S06.5 | After S06, before S07 | Real and synthetic data integration per [source protocol](10-datasets.md) | License, schema, EDA, separate corruption copies, verified splits, PostgreSQL staging, Research counts and T31–T35 |
+| S07 | 11–12 | Classical models on eligible real and synthetic tasks, measured runtime prediction | Publish training history, source sizes and validation metrics. Correct fallback when artifact missing. |
 | S08 | 13–14 | GraphSAGE link scorer, comparison, leakage tests | Hidden links and reverse links absent. Ranker compared on identical candidate lists. |
-| S09 | 15 | Blind challenge experiments and report export | Budget comparison, model cards, versioned HTML, JSON and raw CSV all derived from logs. |
+| S09 | 15 | Blind experiments, matched real and synthetic evaluation, export | Per-source metrics, budget comparison, model cards, versioned HTML, JSON and raw CSV all derived from logs. |
 | S10 | 16 | Accessibility, packaging, clean install, presentation | Independent setup succeeds and 3-minute offline demo rehearsed. |
 
 ## Weekly checkpoints
@@ -26,6 +27,7 @@ One student, roughly 160–190 hours, with an optional second contributor on the
 8. Add the decision transaction, stale-head guard, audit view and restore. Freeze the first integrated demo.
 9. Generate a larger synthetic lab. Capture plan JSON and measurements without an index.
 10. Compare a fixed index, collect overheads and validate exact equality. Finish the three-module demo.
+    - **S06.5 gate** Integrate Olist, authorized SAP SALT and suitable Stanford RelBench tasks. Validate the synthetic controls and compatibility matrix before fitting.
 11. Generate labeled training copies and split chronologically. Establish deterministic baselines and fit anomaly ranking.
 12. Fit XGBoost for link ranking and query latency. Record failures and test fallback.
 13. Build the relational graph. Audit each message path for leakage. Overfit a tiny training-only batch as a pipeline check.
