@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from neurodb.db import database
+from neurodb.review import review_routes
 from neurodb.analysis import routes, saved
 from neurodb.challenge import challenge_routes
 from neurodb.reports import Catalog, NewRun, ReportError, Run, catalog, execute
@@ -40,7 +41,7 @@ def unavailable(request, exc):
 def health() -> Health:
     with engine.connect() as db:
         revision = db.scalar(text("SELECT version_num FROM alembic_version"))
-        if revision != "0003":
+        if revision != "0004":
             raise SQLAlchemyError("Unexpected schema")
         return Health(ready=True, migration=revision)
 
@@ -65,6 +66,8 @@ def invalid(request, exc):
 
 @app.exception_handler(RequestValidationError)
 def validation(request, exc):
+    if request.url.path.endswith(("/review","/restore","/history")):
+        return invalid(request,ReportError("Check the version, reason, evidence and decision fields.",422,"invalid_review"))
     if request.url.path.endswith("/challenge"):
         return invalid(request, ReportError("Check the payment, receipt mode and case seed."))
     return invalid(request, ReportError("Check filters, version and UTC interval (1–31 days or part of a day)."))
@@ -90,6 +93,7 @@ def get_run(run_id: UUID) -> Run:
         return saved(db, run_id, required=False)[0]
 
 
+app.include_router(review_routes(engine,database("review")))
 app.include_router(routes(engine))
 app.include_router(challenge_routes(engine))
 app.mount("/", StaticFiles(directory="/web", html=True), name="dashboard")

@@ -6,6 +6,7 @@ x-db: &database
     MIGRATE_PASSWORD: ${MIGRATE_PASSWORD:?run setup}
     SEED_PASSWORD: ${SEED_PASSWORD:?run setup}
     APP_PASSWORD: ${APP_PASSWORD:?run setup}
+    REVIEW_PASSWORD: ${REVIEW_PASSWORD:?run setup}
   healthcheck:
     test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "neurodb"]
     interval: 2s
@@ -29,11 +30,15 @@ services:
     volumes:
       - snapshots:/var/lib/postgresql/data
       - ./infra/init.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+      - ./infra/reviewer.sh:/docker-entrypoint-initdb.d/s05.sh:ro
   api:
     <<: *python
     build: ./apps/api
     environment:
       APP_PASSWORD: ${APP_PASSWORD}
+      REVIEW_PASSWORD: ${REVIEW_PASSWORD}
+      REVIEWER_TOKEN: ${REVIEWER_TOKEN:?run setup}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:?run setup}
       ANALYSIS_SECONDS: ${ANALYSIS_SECONDS:-2}
     ports: ["127.0.0.1:8000:8000"]
     command: uvicorn neurodb.api:app --host 0.0.0.0
@@ -55,6 +60,7 @@ services:
     tmpfs: [/var/lib/postgresql/data]
     volumes:
       - ./infra/init.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+      - ./infra/reviewer.sh:/docker-entrypoint-initdb.d/s05.sh:ro
   checks:
     <<: *python
     profiles: [checks]
@@ -65,6 +71,9 @@ services:
       MIGRATE_PASSWORD: ${MIGRATE_PASSWORD}
       SEED_PASSWORD: ${SEED_PASSWORD}
       APP_PASSWORD: ${APP_PASSWORD}
+      REVIEW_PASSWORD: ${REVIEW_PASSWORD}
+      REVIEWER_TOKEN: ${REVIEWER_TOKEN:?run setup}
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:?run setup}
       DB_HOST: testdb
     command: python -m unittest -v test_database
 volumes:

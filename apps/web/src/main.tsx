@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/schibsted-grotesk'
 import { Lens } from './Lens'
-import { Workspace, reports, type Template } from './Workspace'
+import { Workspace, reports, type Template, type View } from './Workspace'
 import './styles.css'
 import './challenge.css'
 
@@ -54,14 +54,12 @@ function Palette() {
 
 function App() {
   const [template, select] = useState<Template>('Q1')
-  const [sql, preview] = useState(false)
+  const [view, show] = useState<View>('results')
   const [active, activate] = useState(false)
-  const [playing, play] = useState(false)
   function open(query = template, challenge = false) {
-    play(challenge)
+    show(challenge ? 'challenge' : 'results')
     activate(true)
     select(query)
-    preview(false)
     const node = document.getElementById('reports')!
     node.focus({ preventScroll: true })
     node.scrollIntoView()
@@ -136,7 +134,7 @@ function App() {
           </div>
           <Lens />
         </section>
-        <Workspace {...{ template, select, sql, preview, active, activate, playing, play }} />
+        <Workspace {...{ template, select, view, show, active, activate }} />
       </main>
       <footer>
         <Palette />

@@ -18,22 +18,32 @@ curl http://127.0.0.1:8000/api/v1/datasets
 
 Open [NeuroDB](http://127.0.0.1:8000/) in Chrome. FastAPI serves the built React app and API together on loopback. The browser needs no external fonts, scripts or data. Schibsted Grotesk ships with its [OFL license](apps/web/public/Schibsted-Grotesk-LICENSE.txt). The [API explorer](http://127.0.0.1:8000/docs) shows the running schema.
 
-Setup generates private passwords once. Keep .env paired with the database volume. The first database startup creates three roles. Only the API port is published on loopback. Health returns 503 until migration. Demo runs up, migrate and seed in order. Inspect the UUID and version, run make seed again and compare. Then run make reset to import a new copy with a different UUID while retaining the original. Stop with make down. Restart with make up.
+Setup generates private passwords once. Keep .env paired with the database volume. The first database startup creates four restricted roles for migrations, seed imports, the report service and review decisions. Only the API port is published on loopback. Health returns 503 until migration. Demo runs up, migrate and seed in order. Inspect the UUID and version, run make seed again and compare. Then run make reset to import a new copy with a different UUID while retaining the original. Stop with make down. Restart with make up.
 
 | Target | Direct shell equivalent |
 |---|---|
 | setup | `docker compose version && python3 infra/setup.py && docker compose build api && npm --prefix apps/web ci && npm --prefix apps/web run build` |
 | up | `docker compose up -d db api` |
-| migrate | `docker compose run --rm migrate` |
+| migrate | `docker compose up -d --wait db && docker compose exec -T db sh /docker-entrypoint-initdb.d/s05.sh && docker compose run --rm migrate` |
 | seed | `docker compose run --rm seed` |
 | reset | `docker compose run --rm seed python -m neurodb.seed --fresh` |
 | test | `python3 -m unittest discover -s tests -v && docker compose up -d --force-recreate --wait testdb && docker compose run --rm checks` |
 | web | `npm --prefix apps/web run build` |
 | demo | `docker compose up -d db api && docker compose run --rm migrate && docker compose run --rm seed` |
 | browser | `npm --prefix apps/web test` after demo |
+| review-browser | `make web && sh infra/check-review.sh` with Chrome and a free loopback port 8015 |
 | down | `docker compose --profile checks down` |
 
-The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s04/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s05/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+
+### Approve and restore a change in S05
+
+For an existing S04 installation, run `python3 infra/setup.py && make web && make demo`. Setup appends missing credentials and preserves existing passwords. Migration 0004 gives a separate login permission to append decisions and move the head. The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN is reserved for S06. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
+
+1. Use **City total → Pune → Review** on the original teaching case. Select P3 and **Approve**, then O4. The proposed join moves from ₹10,000 to ₹10,600. P2 remains unlinked, so the full conditional total of ₹11,600 is still a separate result.
+2. Enter a synthetic receipt reference, a reason and the reviewer token. Choose **Approve change** to rerun the report on the new version. Approving P5 instead excludes only the retry. The original capture remains intact. **Defer** leaves a finding open and **Reject** closes that finding. Both leave the head unchanged.
+3. Open **Timeline**, compare the original and approved versions and follow the original run link. Choose version 0, enter a restore reason and token, then restore. This creates another version. The previous decisions and runs remain available.
+4. For a repeatable rehearsal without changing demo versions run `make review-browser`. It uses an isolated temporary PostgreSQL instance. Run the original challenge on an unmodified teaching dataset. Use `make reset` to add another dataset if needed.
 
 ### Demonstrate S04 in one minute
 

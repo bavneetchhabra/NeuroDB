@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { AxeBuilder } from '@axe-core/playwright'
 
-const dir = '../../artifacts/s04/'
+const dir = '../../artifacts/s05/'
 await mkdir(dir, { recursive: true })
 const url = 'http://127.0.0.1:8000'
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })

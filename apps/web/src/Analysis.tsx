@@ -9,7 +9,7 @@ type Candidate = {
   lag_seconds: number
   reasons: string[]
 }
-type Finding = {
+export type Finding = {
   id: string
   payment_id: string
   kind: string
@@ -22,6 +22,7 @@ type Finding = {
     observed_order_id: string | null
     effective_order_id: string | null
     in_report: boolean
+    source_city?: string
     retained_id?: string
     related?: string[]
     occupied?: string[]
@@ -51,7 +52,7 @@ type Proof = {
   }
   scenarios: Scenario[]
 }
-const explanations: Record<string, string> = {
+export const explanations: Record<string, string> = {
   missing_link: 'Missing order link',
   exact_retry: 'Exact retry',
   reference_conflict: 'Conflicting provider records',
@@ -394,7 +395,9 @@ export function Analysis({ run, children }: { run: Run; children: ReactNode }) {
           {pending
             ? 'Analyzing…'
             : opened
-              ? 'Back to observed'
+              ? run.request.version_no
+                ? 'Back to approved report'
+                : 'Back to observed'
               : result
                 ? 'Show analysis'
                 : 'Analyze payments'}

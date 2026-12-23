@@ -1,3 +1,4 @@
+import { ReviewDesk } from './ReviewDesk'
 import { Challenge } from './Challenge'
 import { api, money } from './client'
 import { Analysis } from './Analysis'
@@ -16,19 +17,26 @@ type Group = Total & { city: string; captures: number }
 type Payment = { city: string; payment_id: string; amount_paise: number; captured_at: string }
 export type Run = {
   id: string
-  request: { template: Template; city?: string; merchant?: string; version_no: number }
+  request: {
+    dataset_id: string
+    start_utc: string
+    end_utc: string
+    template: Template
+    city?: string
+    merchant?: string
+    version_no: number
+  }
   observed_rows: Array<Total | Group | Payment>
   omitted_count: number
   omitted_paise: number
   warnings: string[]
 }
+export type View = 'results' | 'sql' | 'review' | 'timeline' | 'challenge'
 type Props = {
   template: Template
   select: (t: Template) => void
-  sql: boolean
-  preview: (s: boolean) => void
-  playing: boolean
-  play: (s: boolean) => void
+  view: View
+  show: (s: View) => void
   active: boolean
   activate: (s: boolean) => void
 }
@@ -39,7 +47,9 @@ function Results({ run }: { run: Run }) {
   return (
     <div className="results">
       <div className="resultHead">
-        <strong>Observed · Version {request.version_no}</strong>
+        <strong>
+          {request.version_no ? 'Approved' : 'Observed'} · Version {request.version_no}
+        </strong>
         <a href={'/api/v1/runs/' + run.id} title="Open saved result as JSON">
           Run {run.id.slice(0, 8)} ↗
         </a>
@@ -103,17 +113,20 @@ function Results({ run }: { run: Run }) {
 function Report({
   dataset,
   template,
-  sql,
-  preview,
-  playing,
-  play,
-}: { dataset: Dataset } & Pick<Props, 'template' | 'sql' | 'preview' | 'playing' | 'play'>) {
+  view,
+  show,
+  advance,
+}: { dataset: Dataset; advance: (version: number) => void } & Pick<
+  Props,
+  'template' | 'view' | 'show'
+>) {
   const [catalog, setCatalog] = useState<Catalog>()
   const [city, setCity] = useState('')
   const [merchant, setMerchant] = useState('')
   const [from, start] = useState('2026-11-12'),
     [to, end] = useState('2026-11-13')
   const [run, save] = useState<Run>()
+  const [notice, notify] = useState('')
   const [pending, busy] = useState(false),
     [error, fail] = useState('')
   const [revision, refresh] = useState(0)
@@ -125,13 +138,16 @@ function Report({
   const days = (Date.parse(to) - Date.parse(from)) / 86400000
   const valid = days > 0 && days <= 31
   function clear() {
+    notify('')
     task.current?.abort()
     save(undefined)
     fail('')
     busy(false)
   }
-  async function analyze(selected = one ? city : merchant) {
+  async function analyze(version = dataset.version_no, message = '') {
+    const selected = one ? city : merchant
     clear()
+    notify(message)
     if (!valid || ((one || ledger) && !selected)) return
     const controller = new AbortController()
     task.current = controller
@@ -139,7 +155,7 @@ function Report({
     try {
       const result = await api<Run>('runs', controller.signal, {
         dataset_id: dataset.id,
-        version_no: dataset.version_no,
+        version_no: version,
         template,
         start_utc: from + 'T00:00:00Z',
         end_utc: to + 'T00:00:00Z',
@@ -185,19 +201,38 @@ function Report({
       <p role="status">Loading report filters…</p>
     )
 
-  if (playing) {
-    if (run?.request.template === 'Q1')
-      return <Challenge key={run.id} run={run} exit={() => play(false)} />
-    if (pending) return <p role="status">Opening the city report…</p>
+  function back() {
+    show('results')
+    document.getElementById('reports')?.focus()
+  }
+  if (view === 'challenge' || view === 'review' || view === 'timeline') {
+    if (run?.request.template === template) {
+      if (view === 'challenge') return <Challenge key={run.id} run={run} exit={back} />
+      return (
+        <ReviewDesk
+          key={run.id + view}
+          run={run}
+          view={view}
+          show={show}
+          finish={(version, message, rerun) => {
+            back()
+            advance(version)
+            if (rerun || version !== run.request.version_no) void analyze(version, message)
+            else notify(message)
+          }}
+        />
+      )
+    }
+    if (pending) return <p role="status">Opening the report…</p>
     return (
       <>
-        {error ? <p role="alert">{error}</p> : <p>Run a city report to try the challenge.</p>}
+        {error ? <p role="alert">{error}</p> : <p>Run a report to open this view.</p>}
         {valid && supported && (
           <button className="link" onClick={() => void analyze()}>
-            {error ? 'Retry' : 'Run city report'}
+            {error ? 'Retry' : 'Run report'}
           </button>
         )}{' '}
-        <button className="link" onClick={() => play(false)}>
+        <button className="link" onClick={back}>
           Back to report
         </button>
       </>
@@ -208,7 +243,7 @@ function Report({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          preview(false)
+          show('results')
           void analyze()
         }}
       >
@@ -263,25 +298,35 @@ function Report({
         </p>
       )}
       <div className="views">
-        <button aria-pressed={!sql} onClick={() => preview(false)}>
+        <button aria-pressed={view === 'results'} onClick={() => show('results')}>
           Results
         </button>
         {one && run?.request.template === 'Q1' && (
           <button
             className="startGame"
             onClick={() => {
-              preview(false)
-              play(true)
+              show('challenge')
             }}
           >
             Challenge
           </button>
         )}
-        <button aria-pressed={sql} onClick={() => preview(true)}>
+        {run?.request.template === template && (
+          <>
+            <button onClick={() => show('review')}>Review</button>
+            <button onClick={() => show('timeline')}>Timeline</button>
+          </>
+        )}
+        <button aria-pressed={view === 'sql'} onClick={() => show('sql')}>
           SQL preview
         </button>
       </div>
-      {sql ? (
+      {notice && (
+        <p className="reviewNotice" role="status">
+          {notice}
+        </p>
+      )}
+      {view === 'sql' ? (
         <div className="code">
           <strong>Read-only SQL · {template}</strong>
           <pre tabIndex={0}>
@@ -312,7 +357,8 @@ function Report({
   )
 }
 
-export function Workspace({ template, select, sql, preview, active, activate, playing, play }: Props) {
+export function Workspace({ template, select, view, show, active, activate }: Props) {
+  const standard = view === 'results' || view === 'sql'
   const [datasets, list] = useState<Dataset[]>()
   const [id, choose] = useState(''),
     [error, fail] = useState('')
@@ -363,35 +409,43 @@ export function Workspace({ template, select, sql, preview, active, activate, pl
           {reports.map((r) => (
             <button
               key={r.id}
-              aria-pressed={!playing && template === r.id}
+              aria-pressed={standard && template === r.id}
               onClick={() => {
-                play(false)
                 select(r.id)
-                preview(false)
+                show('results')
               }}
             >
               <small>{r.id}</small> {r.title}
             </button>
           ))}
           <button
-            aria-pressed={playing}
+            aria-pressed={view === 'challenge'}
             onClick={() => {
               select('Q1')
-              preview(false)
-              play(true)
+              show('challenge')
             }}
           >
             <small aria-hidden="true">◇</small> Challenge
           </button>
+          <div className="micro reviewRail">Decisions</div>
+          <button aria-pressed={view === 'review'} onClick={() => show('review')}>
+            <small aria-hidden="true">✓</small> Review
+          </button>
+          <button aria-pressed={view === 'timeline'} onClick={() => show('timeline')}>
+            <small aria-hidden="true">↶</small> Timeline
+          </button>
           <label className="mobile">
             Report
             <select
-              value={playing ? 'challenge' : template}
+              value={standard ? template : view}
               onChange={(e) => {
-                const challenge = e.target.value === 'challenge'
-                play(challenge)
-                select(challenge ? 'Q1' : (e.target.value as Template))
-                preview(false)
+                const value = e.target.value
+                if (value === 'challenge') select('Q1')
+                if (value === 'challenge' || value === 'review' || value === 'timeline') show(value)
+                else {
+                  select(value as Template)
+                  show('results')
+                }
               }}
             >
               {reports.map((r) => (
@@ -400,11 +454,13 @@ export function Workspace({ template, select, sql, preview, active, activate, pl
                 </option>
               ))}
               <option value="challenge">One Receipt Challenge</option>
+              <option value="review">Review</option>
+              <option value="timeline">Timeline</option>
             </select>
           </label>
         </aside>
         <article>
-          {!playing && (
+          {standard && (
             <>
               <div className="micro">Reports / {template}</div>
               <h2>{reports.find((r) => r.id === template)!.title}</h2>
@@ -429,7 +485,7 @@ export function Workspace({ template, select, sql, preview, active, activate, pl
             </p>
           ) : (
             <>
-              {!playing && (
+              {standard && (
                 <label className="fixture">
                   Dataset
                   <select value={id} onChange={(e) => choose(e.target.value)}>
@@ -441,7 +497,13 @@ export function Workspace({ template, select, sql, preview, active, activate, pl
                   </select>
                 </label>
               )}
-              <Report key={dataset.id} {...{ dataset, template, sql, preview, playing, play }} />
+              <Report
+                key={dataset.id}
+                {...{ dataset, template, view, show }}
+                advance={(version) =>
+                  list((ds) => ds?.map((d) => (d.id === dataset.id ? { ...d, version_no: version } : d)))
+                }
+              />
             </>
           )}
         </article>

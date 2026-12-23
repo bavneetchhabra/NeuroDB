@@ -1,0 +1,189 @@
+aside .reviewRail {
+  margin-top: 32px;
+}
+.views {
+  flex-wrap: wrap;
+}
+.desk {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.desk h2 {
+  outline: none;
+  margin-bottom: 12px;
+}
+.deskBar,
+.reviewRow,
+.snapshots {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.deskBar {
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--muted);
+}
+.deskBar .link {
+  min-height: 38px;
+}
+.reviewSheet,
+.reviewNotice {
+  display: block;
+  background: var(--panel);
+  border: 1px solid var(--rim);
+  border-radius: 22px;
+  padding: 22px 24px;
+  margin: 16px 0;
+}
+.reviewSheet h3,
+.reviewSheet legend {
+  font-size: 21px;
+  font-weight: 740;
+  letter-spacing: -0.04em;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.reviewSheet p {
+  margin: 8px 0 16px;
+  color: var(--muted);
+}
+.reviewSheet fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.reviewRow {
+  margin: 14px 0;
+}
+.reviewRow label,
+.snapshot {
+  flex: 1 1 146px;
+}
+.reviewSheet input {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  min-height: 42px;
+  padding: 8px 12px;
+  font-weight: 500;
+  min-width: 0;
+  font-size: 15px;
+}
+.reviewSheet .ink {
+  min-height: 42px;
+  padding: 8px 21px;
+  font-size: 14px;
+}
+.reviewSheet small,
+.reviewSheet a {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.proposal,
+.snapshot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+  padding: 18px;
+  background: var(--fill);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+}
+.proposal b,
+.snapshot strong {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -0.035em;
+  margin: 3px 0;
+}
+.snapshot {
+  display: block;
+  margin: 0;
+  min-width: 0;
+}
+.snapshot > div {
+  margin: 10px 0;
+}
+.audit {
+  list-style: none;
+  padding: 0 0 0 12px;
+  margin-bottom: 0;
+}
+.audit li {
+  position: relative;
+  border-left: 2px solid var(--line);
+  padding: 2px 0 20px 22px;
+}
+.audit li:before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--field);
+}
+.audit li:first-child:before {
+  background: var(--ink);
+}
+.audit li:last-child {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.audit small {
+  margin: 2px 0 6px;
+}
+.desk [role='alert'] {
+  font-weight: 650;
+}
+@media (max-width: 740px) {
+  .reviewSheet {
+    padding: 15px;
+  }
+  .deskBar {
+    gap: 4px 12px;
+    font-size: 13px;
+  }
+  .deskBar span {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .proposal {
+    padding: 12px;
+    gap: 8px;
+    grid-template-columns: 1fr 1fr;
+    font-size: 13px;
+  }
+  .proposal b {
+    font-size: 16px;
+  }
+  .proposal div:last-child:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .reviewSheet .ink {
+    width: 100%;
+  }
+  .reviewSheet select,
+  .reviewSheet input {
+    font-size: 16px;
+  }
+}
+
+.proposal,
+.snapshot,
+.audit {
+  font-variant-numeric: normal;
+}
+.desk input,
+.desk select,
+.desk button {
+  scroll-margin-top: 12px;
+}

@@ -57,6 +57,14 @@ On success, before describes the initial range. The two witnesses show its low a
 
 The conditional bounds and witnesses describe the visitor’s remaining possibilities. The decision fields conditional.impact_paise and conditional.next_check refer to the original choice. They appear only after selection. No challenge operation creates a run, stores an analysis or changes a version. Starting a city report uses the usual POST runs operation.
 
+### S05 Review and restore
+
+Use a local bearer credential on the two decision POST routes. The server resolves the actor as local-reviewer. The separate operator credential receives 403. Missing and unknown credentials receive 401. The report role cannot insert versions or events. No role, token or arbitrary SQL is accepted in the request body.
+
+Review requires request_id, expected_version, finding_id, action and a nonblank reason. An approval needs an evidence_ref and a feasible order_id for a missing link. Omit order_id for an exact retry, reject or defer. Restore requires request_id, expected_version, a strictly older target_version and a reason. A 409 indicates stale evidence, a stale parent, a closed finding or conflicting request reuse. Reload the selected report after a conflict. For a lost response repeat the original request with the same ID and unchanged fields.
+
+Each event includes the actor, action, UTC time, resulting head_version and details including parent and reason. Reject and defer have no new_version in storage. GET history returns events newest first with X-Head-Version, limit and offset. Compare any two versions using two POST runs with identical parameters except version_no. A proposal previews only the effect of the selected override on the joined report.
+
 ### Response semantics
 - observed_rows contain the actual fixed query results. Q1 has total_paise. Q2 has city, captures, total_paise. Q3 has payment_id, captured_at, city, amount_paise. For approved versions show the version's true join under a version badge. Missing links remain visible.
 - state is observed_only before exact analysis, complete when all modeled assignments were considered, unresolved or too_large otherwise. conditional is absent unless complete. Q1 includes min_paise, max_paise, scenario_count, assumptions and two witnesses. The challenge POST adds next_check (nullable) and impact_paise by payment. Q2 includes per-city intervals. Q3 includes definite and possible rows. Keep count as a decimal string for products beyond safe integer range.

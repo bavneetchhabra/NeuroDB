@@ -10,6 +10,8 @@ up:
 down:
 	docker compose --profile checks down
 migrate:
+	docker compose up -d --wait db
+	docker compose exec -T db sh /docker-entrypoint-initdb.d/s05.sh
 	docker compose run --rm migrate
 seed:
 	docker compose run --rm seed
@@ -27,3 +29,7 @@ web:
 	npm --prefix apps/web run build
 browser:
 	npm --prefix apps/web test
+
+.PHONY: review-browser
+review-browser: web
+	sh infra/check-review.sh

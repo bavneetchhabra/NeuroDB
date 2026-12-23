@@ -221,9 +221,12 @@ def routes(engine):
             saved(db, run_id)
             rows = db.execute(
                 text("""
-                SELECT f.id, f.payment_id, f.kind, f.evidence, c.order_id, c.reasons
+                SELECT f.id, f.payment_id, f.kind, f.evidence, c.order_id, c.reasons, o.city AS source_city
                 FROM (SELECT * FROM finding WHERE run_id=:id
                       ORDER BY payment_id, kind LIMIT :limit OFFSET :offset) f
+                JOIN report_run u ON u.id=f.run_id
+                LEFT JOIN store_order o ON o.dataset_id=u.dataset_id
+                  AND o.order_id=f.evidence->>'effective_order_id'
                 LEFT JOIN candidate c ON c.finding_id=f.id
                 ORDER BY f.payment_id,f.kind,c.order_id
             """),
@@ -243,6 +246,8 @@ def routes(engine):
                         },
                         candidates=[],
                     )
+                    if row.source_city is not None:
+                        results[row.id].evidence["source_city"] = row.source_city
                 if row.order_id is not None:
                     results[row.id].candidates.append(
                         Candidate(

@@ -8,18 +8,36 @@ export function money(paise: number) {
   )
 }
 
-export async function api<T>(path: string, signal: AbortSignal, body?: object): Promise<T> {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(message)
+  }
+}
+export async function api<T>(
+  path: string,
+  signal: AbortSignal,
+  body?: object,
+  options?: { token?: string; headers?: (h: Headers) => void },
+): Promise<T> {
   const response = await fetch('/api/v1/' + path, {
     signal,
     ...(body && {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options?.token && { Authorization: 'Bearer ' + options.token }),
+      },
       body: JSON.stringify(body),
     }),
   })
   if (!response.ok) {
     const error = await response.json().catch(() => null)
-    throw new Error(error?.message || 'The database is unavailable.')
+    throw new ApiError(error?.message || 'The database is unavailable.', response.status, error?.code)
   }
+  options?.headers?.(response.headers)
   return response.json()
 }

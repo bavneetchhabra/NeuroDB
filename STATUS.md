@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S05. S01 through S04 passed local checks.
+**Next target** S06. S01 through S05 passed local checks.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -11,7 +11,7 @@
 | S02 | Reports and initial UI | Verified locally | See S02 notes and artifacts/s02/ |
 | S03 | Integrity and alternatives | Verified locally | T06–T10, T28–T29, starter parity and Chrome |
 | S04 | One Receipt Challenge | Verified locally | T11, T12, T25, 64 seeded comparisons and Chrome at three sizes |
-| S05 | Review and branches | Planned | rollback and race tests |
+| S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
 | S06 | QueryMind | Planned | paired measurements and equality |
 | S07 | ML baselines | Planned | held-out evaluation |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
@@ -71,3 +71,10 @@ Append date, milestone, change summary, commands and outcomes, blockers, decisio
 - Passed make browser with Playwright and installed Chrome at 1440×900, 768×1024 and 390×844. Reviewed desktop and phone choices and results, tablet comparisons, blind play and Midnight contrast. The new hero actions keep the S02 reference layout. On the phone the lens stays above the text and controls, the receipts stay paired and results stack. Adjusted currency spacing and explained same-city orders after visual review. Checks cover equal receipt styling, no early reveal request, keyboard focus, replay, two blind seeds per size, SQL and report regression, mouse and emulated touch, reduced motion, fallback, six palettes with reload and axe. Lowest sampled desktop intro contrast was 7.55 to 1.
 - Logs and captures are local in ignored artifacts/s04/, including challenge-, comparison-, worlds-, blind- and hypothetical- screenshots by width. Browser checks simulate failures and unreadable evidence. Normal results use the running backend. Physical devices, screen readers, other browsers and hosted CI remain unverified. Blind practice is a teaching exercise. The held-out study remains scheduled for S09.
 - Next is S05. Implement reviewer authorization, append-only corrections, concurrent head checks, history and restore. Keep challenge attempts separate from approved actions.
+
+
+### 2026-12-23 · S05
+- Implemented separate local bearer credentials and the neuro_review login, migration 0004, request replay under SELECT FOR UPDATE, current finding and candidate validation, version copying and append-only audit history. Added ReviewDesk, proposal previews, approved report reruns, version comparison and restore. Updated OpenAPI and the demonstration guide.
+- Ran make demo on the existing 0003 volume and make test on fresh PostgreSQL 17. T13 observed both transactions waiting on the same head, then one v1 and one 409. T14 replayed the saved event after the head moved and rejected changed bodies. T15 raised an exception from an audit trigger after inserting an override. No new version, override, event or head change survived. T16 reproduced v0 in v4 and v3 in v5. T17 verified 401 and 403 with unchanged state. T30 retained the original ₹10,000 run after a new ₹10,600 join. Also checked wrong dataset, newly occupied raw order, defer followed by final decision, and repeated final decision rejection.
+- Passed 34 portable tests, PostgreSQL integration, make web, make browser and make review-browser. Isolated Chrome review flows at 1440×900, 768×1024 and 390×844 used keyboard controls, axe, a lost response after commit, retry with the original UUID, comparison, exclusion and restore. Simulated stale response tested reload with selected filters. Reviewed translucent proposal and timeline screenshots. Phone comparisons stack. The demo dataset received no review writes from the test. Logs are in artifacts/s05/. Hosted CI, physical devices and screen readers remain unverified.
+- Next is S06, the isolated PostgreSQL QueryMind lab. The operator credential is reserved for its job routes.
