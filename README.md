@@ -34,15 +34,26 @@ Setup generates private passwords once. Keep .env paired with the database volum
 | review-browser | `make web && sh infra/check-review.sh` with Chrome and a free loopback port 8015 |
 | down | `docker compose --profile checks down` |
 
-The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s05/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s06/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
 
 ### Research datasets
 
-Open **Research** in the workspace to inspect available sample sizes and training status. Follow [the S06.5 source guide](docs/10-datasets.md) to download verified Olist and Stanford RelBench inputs, prepare separate clean and masked copies, check PostgreSQL compatibility and build the aggregate view. SAP SALT requires publisher-authorized access. Normal setup and CI work offline from these sources. Training and runtime comparisons are scheduled after the S06 lab and S06.5 data gates.
+Open **Research** in the workspace to inspect available sample sizes and training status. Follow [the S06.5 source guide](docs/10-datasets.md) to download verified Olist and Stanford RelBench inputs, prepare separate clean and masked copies, check PostgreSQL compatibility and build the aggregate view. SAP SALT requires publisher-authorized access. Normal setup and CI work offline from these sources. QueryMind measures SQL performance now. Model fitting starts in S07.
+
+For local academic research, review the [source restrictions](docs/10-datasets.md) first. After `make demo` and `make test`, use Python 3.12 or 3.13 with curl and the pinned Parquet dependency.
+
+```sh
+python3.13 -m venv .venv-research
+.venv-research/bin/python -m pip install -r experiments/requirements.txt
+make research
+make browser
+```
+
+Use `make research RESEARCH_PYTHON=/path/to/python` with an existing compatible interpreter. This downloads permitted inputs on a cache miss, reproduces seeds 42, 73 and 101, checks temporary tables, runs six measured lab trials, rebuilds Research and audits the export. Use `make research-audit` to rebuild and recheck existing evidence without starting new trials. In Research, switch the seed to compare split counts and masks. Each seed is a replicate of a source. Do not sum the real-world rows across seeds.
 
 ### Approve and restore a change in S05
 
-For an existing S04 installation, run `python3 infra/setup.py && make web && make demo`. Setup appends missing credentials and preserves existing passwords. Migration 0004 gives a separate login permission to append decisions and move the head. The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN is reserved for S06. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
+For an existing S04 installation, run `python3 infra/setup.py && make web && make demo`. Setup appends missing credentials and preserves existing passwords. Migration 0004 gives a separate login permission to append decisions and move the head. The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN authorizes QueryMind trials. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
 
 1. Use **City total → Pune → Review** on the original teaching case. Select P3 and **Approve**, then O4. The proposed join moves from ₹10,000 to ₹10,600. P2 remains unlinked, so the full conditional total of ₹11,600 is still a separate result.
 2. Enter a synthetic receipt reference, a reason and the reviewer token. Choose **Approve change** to rerun the report on the new version. Approving P5 instead excludes only the retry. The original capture remains intact. **Defer** leaves a finding open and **Reject** closes that finding. Both leave the head unchanged.

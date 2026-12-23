@@ -17,6 +17,7 @@ from neurodb.reports import Catalog, NewRun, ReportError, Run, catalog, execute
 
 app = FastAPI(title="NeuroDB")
 engine = database("app")
+review_engine = database("review")
 
 
 class Dataset(BaseModel):
@@ -97,7 +98,7 @@ def get_run(run_id: UUID) -> Run:
 
 
 app.include_router(benchmark_routes(engine))
-app.include_router(review_routes(engine,database("review")))
+app.include_router(review_routes(engine, review_engine))
 app.include_router(routes(engine))
 app.include_router(challenge_routes(engine))
 app.mount("/", StaticFiles(directory="/web", html=True), name="dashboard")

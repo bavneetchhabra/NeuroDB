@@ -1,0 +1,118 @@
+"""Verify public counts, web isolation, frozen inputs and actual lab measurements."""
+
+import csv
+import json
+import re
+
+from .dashboard import public_counts
+from .download import HERE, digest
+from .freeze import SEEDS, SOURCES_WITH_DATA, location, verify_frozen
+from .measure import LOG, validate
+
+
+def audit_bundle(web, profiles):
+    published = json.loads((web / "src/research.local.json").read_text())
+    fixture = json.loads((HERE.parent / "starter/fixture.json").read_text())
+    if published != {"cohorts": profiles, "fixture": len(fixture["payments"])}:
+        raise ValueError("Unexpected public data")
+    dist = web / "dist"
+    files = [p for p in dist.rglob("*") if p.is_file()]
+    if not files or not (dist / "index.html").exists():
+        raise ValueError("Build the dashboard first")
+    forbidden = (
+        "private_truth",
+        "shared_observed",
+        "prepared-v1-",
+        "cohort-v2-",
+        "payment_sequential",
+        "order_purchase_timestamp",
+        "resultId,",
+        "constructor_id",
+        "driver_id",
+    )
+    text = "\n".join(
+        p.read_text() for p in files if p.suffix in (".html", ".js", ".css", ".json")
+    )
+    if any(p.suffix in (".csv", ".parquet", ".jsonl", ".zip") for p in files) or any(
+        k in text for k in forbidden
+    ):
+        raise ValueError("Research records or private paths in the web bundle")
+    # Detect accidental inclusion of any observed opaque synthetic key, including in minified JS.
+    ids = set(re.findall(r"(?<![a-f0-9])[a-f0-9]{24}(?![a-f0-9])", text))
+    for seed in SEEDS:
+        for file in (location("synthetic", seed) / "observed").glob("*.csv"):
+            with file.open(newline="") as f:
+                for row in csv.reader(f):
+                    if ids.intersection(row):
+                        raise ValueError("Research identifier leaked")
+
+
+def audit_logs():
+    counts = {}
+    inputs = {}
+    for seed in SEEDS:
+        counts[str(seed)] = {}
+        for src in SOURCES_WITH_DATA:
+            report = verify_frozen(src, seed)
+            counts[str(seed)][src] = public_counts(report)
+            inputs[src, seed] = report
+    audit_bundle(HERE.parent / "apps/web", counts)
+    complete = set()
+    entries = []
+    for file in sorted(LOG.glob("*.json")):
+        record = json.loads(file.read_text())
+        if record.get("state") != "complete":
+            print("Retained failure", file.name, record.get("error"))
+            continue
+        src, seed = record["source"], record["seed"]
+        manifest = inputs[src, seed]
+        validate(record, src, seed, manifest["splits"]["train"])
+        if (
+            record["source_revision"] != manifest["version"]
+            or record["input_hash"]
+            != digest(location(src, seed) / "observed/train.csv")
+            or record["id"] != file.stem
+            or record["workload_group"] != src + "-v1-train"
+        ):
+            raise ValueError("Unlinked trial")
+        complete.add((src, seed))
+        for side in "ab":
+            for metric in ["median_ms", "p95_ms"]:
+                entries.append(
+                    dict(
+                        experiment_id=record["id"],
+                        recorded_utc=record["recorded_utc"],
+                        dataset=src,
+                        seed=seed,
+                        split="train",
+                        variant="baseline" if side == "a" else record["variant"],
+                        hardware=record["machine"],
+                        rows=record["rows"],
+                        metric=metric,
+                        value=record["reads"][side][metric],
+                        unit="ms",
+                        reason=record["decision"],
+                        artifact_path=str(file.relative_to(HERE.parent)),
+                    )
+                )
+    if complete != {(s, i) for s in ("olist", "rel-f1") for i in SEEDS}:
+        raise ValueError("A real trial is missing")
+    header = (
+        (HERE.parent / "contracts/experiments.csv")
+        .read_text()
+        .splitlines()[0]
+        .split(",")
+    )
+    with (LOG.parent / "experiments.csv").open("w", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=header)
+        writer.writeheader()
+        writer.writerows(entries)
+    print(
+        "Verified public counts, browser isolation and",
+        len(complete),
+        "source/seed trials",
+    )
+
+
+if __name__ == "__main__":
+    audit_logs()

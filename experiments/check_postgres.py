@@ -7,7 +7,7 @@ from .dashboard import SPLITS, audit
 from .download import HERE, raw
 
 
-def check(seed):
+def check(seed, include_synthetic=False):
     sql = ["BEGIN;", (HERE.parent / "contracts/research.sql").read_text()]
     for source, table, key in (
         ("olist", "olist_payment", "order_id"),
@@ -39,6 +39,33 @@ def check(seed):
           END $$;""",
             f"SELECT '{table}' AS source,count(*) AS rows,count(*)-count({key}) AS masked FROM {table};",
         ]
+    if include_synthetic:
+        from .freeze import location, verify_frozen
+
+        expected = verify_frozen("synthetic", seed)
+        folder = location("synthetic", seed) / "observed"
+        for part in SPLITS:
+            for table, prefix in (
+                ("synthetic_order", "orders-"),
+                ("synthetic_capture", ""),
+            ):
+                payload = (folder / (prefix + part + ".csv")).read_text().rstrip("\n")
+                if "\\" in payload:
+                    raise ValueError("Unexpected COPY control character")
+                sql += [
+                    f"COPY {table} FROM STDIN WITH (FORMAT csv, HEADER MATCH);",
+                    payload,
+                    r"\.",
+                ]
+            sql.append(
+                f"""DO $$ BEGIN
+                IF (SELECT count(*) FROM synthetic_capture)<>{expected['splits'][part]} OR
+                   (SELECT count(*) FROM synthetic_capture WHERE link IS NULL)<>{expected['masked'][part]}
+                THEN RAISE EXCEPTION 'Synthetic count mismatch'; END IF;
+                END $$;
+                SELECT 'synthetic {part}' AS source,count(*) AS rows,count(*)-count(link) AS masked FROM synthetic_capture;
+                TRUNCATE synthetic_capture, synthetic_order;"""
+            )
     sql.append("ROLLBACK;")
     subprocess.run(
         [
@@ -65,4 +92,15 @@ def check(seed):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
-    check(parser.parse_args().seed)
+    parser.add_argument("--all-seeds", action="store_true")
+    args = parser.parse_args()
+    if args.all_seeds:
+        from .freeze import SEEDS, verify_frozen
+
+        for seed in SEEDS:
+            for source in ("olist", "rel-f1"):
+                verify_frozen(source, seed)
+            print("Verified seed", seed, flush=True)
+            check(seed, True)
+    else:
+        check(args.seed)

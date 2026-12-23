@@ -1,6 +1,6 @@
 # 10 · Real and synthetic data
 
-S06.5 follows the S06 PostgreSQL lab and precedes any S07 fit. Early source checks are available now. This milestone owns the connection between each licensed release, the task it can support, the observed inputs and the offline evaluator. The local Campus Store experience must keep working without internet access or third-party datasets.
+S06.5 follows the S06 PostgreSQL lab and precedes any S07 fit. The repeatable gate runs with `make research`. This milestone owns the connection between each licensed release, the task it can support, the observed inputs and the offline evaluator. The local Campus Store experience must keep working without internet access or third-party datasets.
 
 ## Source register
 
@@ -18,7 +18,7 @@ Suitable tasks include grouped payment anomaly experiments and offline SQL workl
 
 ### SAP SALT
 
-[SAP's repository](https://github.com/SAP-samples/salt) points to [the gated Hugging Face release](https://huggingface.co/datasets/sap-ai-research/SALT). The [dataset metadata](https://huggingface.co/api/datasets/sap-ai-research/SALT) declares CC BY-NC-SA 4.0. The [repository license text](https://github.com/SAP-samples/salt/blob/main/LICENSE) says CC BY-NC 4.0. Keep the distinction in the manifest and check the accepted release terms before importing. The publisher requires login and consent to share account information. The automatic downloader stops before requesting gated files. Never use a mirror to bypass that choice.
+[SAP's repository](https://github.com/SAP-samples/salt) points to [the gated Hugging Face release](https://huggingface.co/datasets/SAP/SALT). The [dataset metadata](https://huggingface.co/api/datasets/SAP/SALT) declares CC BY-NC-SA 4.0. The [repository license text](https://github.com/SAP-samples/salt/blob/main/LICENSE) says CC BY-NC 4.0. Keep the distinction in the manifest and check the accepted release terms before importing. The publisher requires login and consent to share account information. The automatic downloader stops before requesting gated files. Never use a mirror to bypass that choice.
 
 Metadata confirms sales documents, sales document items, customers, addresses and a prejoined representation. Start with the normalized tables and the official train/test split. Map document to items, item to customer roles and customer to address only where the release permits it. Validate actual keys, time zones and nullability after authorized download. Exclude personal and address attributes. Keep the joined representation out of masked tasks to avoid duplicate answer columns.
 
@@ -34,7 +34,7 @@ Use the [rel-f1 manifest](https://huggingface.co/datasets/stanford-star/relbench
 
 Keep the deterministic teaching fixture, blind evaluation cases and scale generator separate. Apply the [generation protocol](05-research.md) to independent train, validation and test cohorts. Use the synthetic generator for complete payment truth, collision tests and controlled stress. For a comparable Olist anomaly experiment restrict both branches to shared observable fields, equivalent injected error definitions and equal review budgets. Use a source-specific baseline when a shared task is impossible.
 
-## Reproduce the early checks
+## Single-seed source checks
 
 Use a local Python 3.12 or 3.13 environment with curl and the separately pinned Parquet reader. The Olist reader uses only the standard library. Run from the project root. No dataset download runs during normal setup or CI.
 
@@ -62,9 +62,38 @@ Under ignored `artifacts/datasets/<source>/<revision>/`, raw contains original b
 |---|---|---:|---:|---:|---:|---:|
 | Olist | 99,441 orders and 103,886 payments | 103,877 | 62,326 | 20,775 | 20,776 | 5,140 |
 | RelBench rel-f1 | 1,101 races and 26,080 results | 26,080 | 18,469 | 1,854 | 5,757 | 1,211 |
+| Synthetic research-v1 | 10,000 orders and 8,500 captures | 8,584 including retries | 5,196 | 1,658 | 1,730 | 424 |
 | SAP SALT | Access pending | — | — | — | — | — |
 
 Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. No model performance has been measured.
+
+## Full S06.5 run
+
+Use the Python environment above. Start the demo and run `make test` to create disposable testdb and testlab. Then run `make research`. The stages are independently repeatable from the repository root.
+
+| Command with the research interpreter | Output and checks |
+|---|---|
+| `python -m experiments.freeze` | Verify all pinned bytes, reconstruct real prepared-v1 masks in scratch, compare every digest, then freeze cohort-v2 for 42, 73 and 101. A changed input or prior output stops the run. |
+| `python -m experiments.controls` | Freeze 120 independent offline challenge cases and three unseen-merchant splits in synthetic/controls-v2. The separate private file contains receipts and case categories. |
+| `python -m experiments.check_postgres --all-seeds` | Validate observed types, counts, missing links and synthetic order membership with temporary tables. Roll back each seed. |
+| `python -m experiments.measure` | Use one-off isolated workers for six real training projections. Save successes and failures under artifacts/s06_5/trials. |
+| `python -m experiments.dashboard --all-seeds` and `make web` | Build the optional local counts for the Research seed selector. |
+| `python -m experiments.evidence` | Check the public count whitelist, web bundle, manifest digests, paired samples, decisions and plans. Export a local experiments.csv from valid measured jobs. |
+
+### Frozen task inputs
+
+Use `experiments.freeze.location(source, seed)` and `verify_frozen` for the selected cohort. In each manifest, sizes, missingness, days, drift, tasks, transformation details and file checksums describe the actual run. Original bytes and prepared-v1 inputs remain unchanged. Never train on a whole cohort directory.
+
+- **Synthetic** uses the research-v1 random stream, separate from the scale-v1 demo even for identical seed numbers. The frozen calendar covers 90 days split at day offsets 54 and 72. Each link, retry or swapped pair stays on one day. The standard observed copy targets 5% missing links with competing unpaid orders, 1% repeated records, 1% same-day plausible swaps and 1% amount changes. Each manifest records achieved counts and rates. Separate 1% and 15% missing-link variants support stress testing. Unseen-merchant controls reserve M19 and M20 for chronological test rows and omit those merchants during training and validation.
+- **Shared amount stress** uses only the observed amount, with a tenfold multiplier on a seeded 1% sample per split rounded down. Use shared_observed for Olist and synthetic data. Join event keys only inside the evaluation or training-loss code. Fit transformations separately per source on training data. Compare at the same review budget. Keep BRL centavos and INR paise distinct.
+- **Relational inputs** keep masked Olist order links out of the feature projection and omit purchase day entirely. For rel-f1, event, race, driver and constructor keys identify nodes only. Build history strictly before the prediction day. The audit exercises both graph directions, hidden links, sibling groups, future rows, remapped identifiers and shuffled rows. Each model still needs its own feature and split audit before fitting.
+- **SALT** and the related rel-salt projection remain excluded. Their public metadata informs the schema plan only. An authorized release, legal terms review, pinned checksums and independent validation of normalized keys and publisher splits are still required for import.
+
+### Source-specific QueryMind measurements
+
+The offline worker accepts just two projections of training rows through stdin. Olist compares a fixed BRL-cent range from 10,000 inclusive to 10,500 exclusive grouped by method, with or without a B-tree on brl_cents. The rel-f1 query counts results by day in 2003, with or without a B-tree on race_day. Neither workload accepts SQL, arbitrary URLs or a target database. The web service keeps Q1–Q3 as its only report templates.
+
+The source worker reuses the marker and cluster checks, lab lock, separate read account, placebo, full ordered row equality and 30 alternating measured pairs. A seeded COPY of 128 training rows measures write cost on each disposable table. These batches differ from the synthetic lab's insert workload. Each source configuration forms one timing group across seeds. The six replicates give two real query shapes, insufficient for a general runtime model. Keep all repeats in the same partition. Use the raw logs for diagnostics, never as pre-execution features.
 
 ## S06.5 completion criteria
 

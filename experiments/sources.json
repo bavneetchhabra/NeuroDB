@@ -21,7 +21,7 @@
   "salt": {
     "version": "e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8",
     "license": "CC BY-NC-SA 4.0 (dataset card)",
-    "source": "https://huggingface.co/datasets/sap-ai-research/SALT",
+    "source": "https://huggingface.co/datasets/SAP/SALT",
     "gated": true,
     "files": {}
   }

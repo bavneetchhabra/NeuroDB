@@ -5,13 +5,14 @@ from random import Random
 from uuid import NAMESPACE_URL, uuid5
 
 VERSION = "scale-v1"
+OFFLINE_VERSION = "research-v1"
 CITIES = ("Pune", "Mumbai", "Delhi", "Bengaluru", "Chennai", "Jaipur")
 
 
-def generate(seed, count):
+def generate(seed, count, *, offline=False):
     if not 100 <= count <= 1_000_000 or not 0 <= seed < 2**63:
         raise ValueError("Choose 100–1,000,000 orders and a nonnegative bigint seed")
-    rng = Random(seed)
+    rng = Random(f"{OFFLINE_VERSION}/{seed}/{count}" if offline else seed)
 
     def identifier():
         return f"{rng.getrandbits(96):024x}"

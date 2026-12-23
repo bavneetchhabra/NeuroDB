@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { AxeBuilder } from '@axe-core/playwright'
@@ -255,7 +255,25 @@ try {
     if (width === 390) await el('.mobile select').selectOption('research')
     else await p.getByRole('button', { name: 'Research', exact: true }).click()
     await el('.research').waitFor()
-    assert.equal(await el('.source').count(), 4)
+    assert.equal(await el('.source').count(), 5)
+    if (await el('.researchSeed select').count()) {
+      const published = JSON.parse(
+        await readFile(new URL('./src/research.local.json', import.meta.url), 'utf8'),
+      )
+      for (const seed of ['73', '101', '42']) {
+        await el('.researchSeed select').selectOption(seed)
+        const cards = el('.source')
+        for (const [index, source] of ['synthetic', 'olist', 'rel-f1'].entries()) {
+          const actual = await cards.nth(index).locator('.splitCounts strong').allTextContents()
+          const expected = published.cohorts[seed][source].splits
+          assert.deepEqual(
+            actual,
+            ['train', 'validation', 'test'].map((k) => expected[k].toLocaleString('en-US')),
+          )
+        }
+      }
+      assert.match(await el('.source').nth(3).innerText(), /Gated/)
+    }
     assert.match(await el('.research').innerText(), /No training runs published/)
     await photo(p, 'research-' + width)
     await audit(p)

@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** [S06.5](docs/10-datasets.md) before S07 training.
+**Next target** S07 classical models on [audited inputs](docs/10-datasets.md). S06 and S06.5 passed for the available sources. SALT remains gated.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | S04 | One Receipt Challenge | Verified locally | T11, T12, T25, 64 seeded comparisons and Chrome at three sizes |
 | S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
 | S06 | QueryMind | Verified locally | T18–T21, three live jobs and artifacts/s06/ |
-| S06.5 | Real and synthetic dataset integration | Preliminary checks complete, gate open | Olist and rel-f1 verified locally. SALT access pending. Finish synthetic controls and lab integration after S06. |
+| S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six real projection trials. SALT and rel-salt excluded. |
 | S07 | ML baselines | Planned | held-out evaluation |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
 | S09 | Evidence report | Planned | experiment bundle |
@@ -102,3 +102,23 @@ Append date, milestone, change summary, commands and outcomes, blockers, decisio
 | Q3 M1, one day | 0.2582 / 0.2064 | 0.5398 / 0.5661 | 0.6410 / 0.7459 | 5.243 | 434176 | Keep baseline |
 
 The lab uses tmpfs and warm local connections. Very short times, cache state and a single seed limit generalization. Write samples cover inserts on the copied capture relation only. No production tuning or model claim follows from this trial.
+
+### 2026-12-23 · S06.5 verified for available sources
+
+- Rechecked the Kaggle Olist v2 license and archive, the SAP SALT publisher card, and the Stanford v1 database register and selected rel-f1 file digests. The register matched the cached copy byte for byte. SAP SALT still requires account consent. No SAP rows were retrieved or validated. Related rel-salt is excluded. Source links, scope and licensing limitations are in [the dataset protocol](docs/10-datasets.md).
+- Added offline freeze, projection, cohort, control, isolated measurement and evidence commands plus expanded PostgreSQL staging. The seed selector in Research reads only whitelisted counts and static provenance. The main API cannot access raw data or evaluation truth.
+- Used Python 3.13.9 with PyArrow 21.0.0 for research. Ran `python -m experiments.download` for each source, `python -m experiments.freeze`, `python -m experiments.controls`, `python -m experiments.check_postgres --all-seeds`, `python -m experiments.measure`, `make research-audit RESEARCH_PYTHON=/opt/anaconda3/bin/python`, `make test`, `make browser` and `make lab-browser`. The generated demo remains separate. An initial offline trial reused its random stream. That trial is superseded and excluded. The independent research-v1 stream and controls-v2 replayed identically. All nine source/seed combinations passed database checks and every staging transaction rolled back.
+- T31–T35 passed. The final suite ran 50 portable tests and six PostgreSQL test methods, including the earlier report and review checks. The production web build and Chrome checks passed at 1440×900, 768×1024 and 390×844. The evidence check compared published counts, scanned browser assets for research files and IDs, and recomputed paired statistics from saved measurements.
+- Local logs and public metadata are under artifacts/s06_5/gate. Full timing records are in artifacts/s06_5/trials, with a derived experiments.csv one level above. The pinned inputs and frozen layers stay in ignored artifacts/datasets. No credentials, raw records, private labels or browser-local aggregates are committed.
+
+| Source | Observed rows per seed | Masked links for 42 / 73 / 101 | Eligible work |
+|---|---:|---:|---|
+| Olist | 103,877 | 5,140 / 5,213 / 5,162 | BRL amount stress and SQL |
+| Stanford rel-f1 | 26,080 | 1,211 / 1,305 / 1,295 | Separate constructor history task and SQL |
+| Synthetic research-v1 | 8,584 | 424 / 423 / 424 | INR receipt links, anomaly stress and controlled collisions |
+
+Each synthetic seed has 10,000 orders, 8,500 original captures and 84 injected retries. Separate 1%, 5% and 15% mask settings record achieved error rates. The additional controls contain 120 blind cases and unseen-merchant partitions. Real rows repeat across seeds and cannot be counted as independent new data.
+
+The first six training-projection jobs each completed 30 measured pairs, 30 placebo pairs and 30 write pairs with equal full results. Olist median reads ranged from 1.977–1.990 ms at baseline and 0.364–0.380 ms with the amount index. For rel-f1 they ranged from 0.522–0.542 ms and 0.149–0.153 ms with the date index. The seeded COPY batches slowed by 30.46–39.09% across those jobs. All six kept the baseline under the 15% write limit. These are local warm trials and only two distinct real workload configurations.
+
+Resume with the S07 prompt and verified manifests. Expand the SQL parameter grid before fitting a runtime model. Group repeated configurations, fit transformations on training only, and leave the test partition sealed until S09. No accuracy or training history is available at this gate.

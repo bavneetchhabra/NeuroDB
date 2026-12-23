@@ -69,6 +69,9 @@ class MeasurementTests(unittest.TestCase):
         data = generate(42, 1000)
         self.assertEqual(data, generate(42, 1000))
         self.assertNotEqual(data, generate(73, 1000))
+        offline = generate(42, 1000, offline=True)
+        for demo, research in zip(data, offline):
+            self.assertFalse({r[0] for r in demo} & {r[0] for r in research})
         _, orders, captures = data
         self.assertEqual(len(set(p[-1] for p in captures)), 850)
         by_id = {row[0]: row for row in orders}

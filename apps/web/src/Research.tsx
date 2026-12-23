@@ -1,22 +1,30 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import sources from '../../../experiments/sources.json'
 import './research.css'
 
 type Counts = Record<'train' | 'validation' | 'test', number>
 type Profile = { seed: number; splits: Counts; masked: Counts }
-type Report = { samples: Record<string, Profile>; fixture: number }
+type Report = {
+  samples?: Record<string, Profile>
+  cohorts?: Record<string, Record<string, Profile>>
+  fixture: number
+}
 const published = import.meta.glob<Report>('./research.local.json', { eager: true, import: 'default' })[
   './research.local.json'
 ]
 const fmt = new Intl.NumberFormat('en-US')
 const total = (counts: Counts) => counts.train + counts.validation + counts.test
 const datasets = [
-  ['olist', 'Olist', 'Order payments · BRL'],
+  ['synthetic', 'Synthetic scale', 'INR captures · link ranking and amount stress'],
+  ['olist', 'Olist', 'BRL payments · amount stress only, no capture clock'],
   ['rel-f1', 'Stanford RelBench', 'Formula 1 results · constructor links'],
   ['salt', 'SAP SALT', 'Enterprise sales documents · access required'],
 ] as const
 
 export function Research({ back }: { back: () => void }) {
+  const seeds = Object.keys(published?.cohorts || {})
+  const [seed, chooseSeed] = useState(seeds[0] || '')
+  const counts = published?.cohorts?.[seed] || published?.samples
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
@@ -28,22 +36,42 @@ export function Research({ back }: { back: () => void }) {
       <h2 ref={heading} tabIndex={-1}>
         Dataset sources
       </h2>
-      <p>Sample sizes count usable rows after cleaning. Masked links are simulated errors.</p>
+      <p>
+        Each seed shows one observed copy. Masked links are simulated errors. Synthetic counts include
+        injected retries.
+      </p>
+      {seeds.length > 0 && (
+        <label className="researchSeed">
+          Experiment seed
+          <select value={seed} onChange={(e) => chooseSeed(e.target.value)}>
+            {seeds.map((id) => (
+              <option key={id}>{id}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <section className="reviewSheet">
         {datasets.map(([key, title, description]) => {
-          const info = sources[key]
-          const sample = published?.samples[key]
+          const info =
+            key === 'synthetic'
+              ? { source: '', license: 'Local generator', version: 'research-v1' }
+              : sources[key]
+          const sample = counts?.[key]
           return (
             <div className="source" key={key}>
               <div>
                 <h3>
-                  <a href={info.source} target="_blank" rel="noreferrer">
-                    {title} ↗
-                  </a>
+                  {info.source ? (
+                    <a href={info.source} target="_blank" rel="noreferrer">
+                      {title} ↗
+                    </a>
+                  ) : (
+                    title
+                  )}
                 </h3>
                 {description}
                 <small>
-                  {info.license} · {info.version.slice(0, 8)}
+                  {info.license} · {info.version.length > 12 ? info.version.slice(0, 8) : info.version}
                 </small>
               </div>
               {sample ? (
@@ -82,7 +110,10 @@ export function Research({ back }: { back: () => void }) {
       </section>
       <section className="reviewSheet">
         <h3>Training history and performance</h3>
-        <p>No training runs published. Model scores and PostgreSQL timing comparisons are pending.</p>
+        <p>
+          No training runs published. Model performance will appear after training and evaluation.
+          Measured index trials are available in QueryMind.
+        </p>
       </section>
       <button className="link" onClick={back}>
         ← Back to report

@@ -70,6 +70,42 @@ def audit(source, seed):
     return dict(seed=seed, splits=sizes, masked=masked)
 
 
+def public_counts(report):
+    result = {"seed": report["seed"]}
+    for field in ("splits", "masked"):
+        result[field] = {key: report[field][key] for key in SPLITS}
+    if any(
+        type(v) is not int or v < 0
+        for v in [
+            result["seed"],
+            *result["splits"].values(),
+            *result["masked"].values(),
+        ]
+    ):
+        raise ValueError("Expected nonnegative sample counts")
+    if any(result["masked"][key] > result["splits"][key] for key in SPLITS):
+        raise ValueError("Impossible mask count")
+    return result
+
+
+def publish_all():
+    from .freeze import SEEDS, SOURCES_WITH_DATA, verify_frozen
+
+    data = {
+        str(seed): {
+            src: public_counts(verify_frozen(src, seed)) for src in SOURCES_WITH_DATA
+        }
+        for seed in SEEDS
+    }
+    fixture = json.loads((HERE.parent / "starter/fixture.json").read_text())
+    output = HERE.parent / "apps/web/src/research.local.json"
+    output.write_text(
+        json.dumps(dict(cohorts=data, fixture=len(fixture["payments"])), indent=2)
+        + "\n"
+    )
+    print("Published aggregate counts for", len(data), "seeds")
+
+
 def publish(seed):
     result = {}
     for src in ("olist", "rel-f1"):
@@ -87,4 +123,9 @@ def publish(seed):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
-    publish(parser.parse_args().seed)
+    parser.add_argument("--all-seeds", action="store_true")
+    args = parser.parse_args()
+    if args.all_seeds:
+        publish_all()
+    else:
+        publish(args.seed)

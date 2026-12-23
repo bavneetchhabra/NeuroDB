@@ -43,3 +43,17 @@ benchmark:
 	python3 infra/benchmark.py
 lab-browser:
 	node apps/web/lab-checks.mjs
+
+.PHONY: research research-audit
+RESEARCH_PYTHON ?= .venv-research/bin/python
+research:
+	$(RESEARCH_PYTHON) -m experiments.freeze
+	$(RESEARCH_PYTHON) -m experiments.controls
+	$(RESEARCH_PYTHON) -m experiments.check_postgres --all-seeds
+	$(RESEARCH_PYTHON) -m experiments.measure
+	$(MAKE) research-audit
+
+research-audit:
+	$(RESEARCH_PYTHON) -m experiments.dashboard --all-seeds
+	$(MAKE) web
+	$(RESEARCH_PYTHON) -m experiments.evidence

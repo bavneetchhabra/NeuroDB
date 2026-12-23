@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
-from neurodb.api import app, engine
+from neurodb.api import app, engine, review_engine
 from neurodb.db import database
 from neurodb.seed import seed
 
@@ -17,6 +17,8 @@ class Foundation(unittest.TestCase):
     def test_empty_to_snapshot(self):
         self.assertEqual(os.environ["DB_HOST"], "testdb")
         owner = database("migrate")
+        for pool in (owner,engine,review_engine):
+            self.addCleanup(pool.dispose)
         self.assertEqual(inspect(owner).get_table_names(schema="public"), [])
         client = TestClient(app)
         for route in ("health", "datasets"):
@@ -30,6 +32,7 @@ class Foundation(unittest.TestCase):
         path = "/api/v1/datasets"
         self.assertEqual(client.get(path).json(), [])
         writer = database("seed")
+        self.addCleanup(writer.dispose)
         key = seed(writer)
         self.assertEqual(seed(writer), key)
         self.assertEqual(client.get(path).json(), [

@@ -41,7 +41,7 @@ def olist(folder):
             ["order_id", "payment_sequential", "payment_value", "payment_type"],
         ):
             pk = (order, int(seq))
-            if pk in keys or order not in orders:
+            if pk in keys or order not in orders or int(seq) < 1 or not method:
                 raise ValueError("Duplicate payment or missing order")
             keys.add(pk)
             cents = Decimal(amount) * 100
@@ -87,6 +87,7 @@ def racing(folder):
             race not in races
             or driver not in drivers
             or team not in teams
+            or item["date"] is None
             or item["date"] != races[race]["date"]
         ):
             raise ValueError("Broken race membership")
@@ -118,7 +119,7 @@ def split(records, source):
     return parts
 
 
-def prepare(source, seed):
+def prepare(source, seed, *, replay_root=None):
     config = SOURCES[source]
     if config.get("gated"):
         raise ValueError("SALT requires a separately authorized import")
@@ -127,7 +128,7 @@ def prepare(source, seed):
         verify(folder / name, checksum)
     records, summary = (olist if source == "olist" else racing)(folder)
     partitions = split(records, source)
-    dest = folder.parent / ("prepared-v1-" + str(seed))
+    dest = (replay_root or folder.parent) / ("prepared-v1-" + str(seed))
     if dest.exists():
         raise FileExistsError("Preserving existing experiment " + str(dest))
     profile = dict(

@@ -20,6 +20,7 @@ def check_review(test, client, owner, writer, key):
     authorized = {"Authorization": "Bearer " + os.environ["REVIEWER_TOKEN"]}
     operator = {"Authorization": "Bearer " + os.environ["OPERATOR_TOKEN"]}
     reviewer = database("review")
+    test.addCleanup(reviewer.dispose)
 
     def get_version(version=0, dataset=key, grouped=False):
         params = dict(

@@ -1,15 +1,17 @@
 """Runs after test_database migrates testdb. testlab has no ports or durable storage."""
 
 import os
+from io import StringIO
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 from neurodb import lab, worker
-from neurodb.api import app
+from neurodb.api import app, engine
 from neurodb.db import database
 from neurodb.synthetic import install
+from neurodb.source_lab import read_projection
 
 
 class Laboratory(unittest.TestCase):
@@ -19,7 +21,10 @@ class Laboratory(unittest.TestCase):
         cls.engine = database("worker")
         cls.queue = cls.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
         cls.client = TestClient(app)
-        dataset = install(database("seed"), 42, 1000)
+        writer = database("seed")
+        cls.addClassCleanup(writer.dispose)
+        cls.addClassCleanup(engine.dispose)
+        dataset = install(writer, 42, 1000)
         report = cls.client.post(
             "/api/v1/runs",
             json=dict(
@@ -55,6 +60,20 @@ class Laboratory(unittest.TestCase):
         job = self.client.get(path).json()
         self.assertEqual(job["state"], state, job["metrics"].get("error"))
         return job["metrics"]
+
+    def test_t34_worker_projection(self):
+        self.assertEqual(
+            read_projection("olist", StringIO("501,credit_card\n")),
+            [(501, "credit_card")],
+        )
+        for source, value in [
+            ("olist", "501,credit_card,private_id"),
+            ("olist", "-1,boleto"),
+            ("rel-f1", "2005-01-01"),
+            ("rel-f1", "2003-01-01,hidden_id"),
+        ]:
+            with self.assertRaises(ValueError):
+                read_projection(source, StringIO(value))
 
     def test_t18(self):
         seen = []

@@ -15,6 +15,10 @@ Follow [S06.5](10-datasets.md) for Olist, SAP SALT, Stanford RelBench, license c
 - Split by time before fitting, e.g. first 60% train, next 20% validation, last 20% test, grouped by entire case. Keep linked duplicates and swapped pairs in one partition. Generate the calendar in disjoint intervals to prevent crossing boundaries. Run another test on unseen merchant groups. Fit encoders on training data only. Limit historical features to what existed at the prediction time.
 - All rates are design settings. Repeat experiments with at least three independent seeds and record machine, versions, run ID, seed, sizes and durations in contracts/experiments.csv or a generated copy. Retain errors and raw measurements. Use identical splits for every competing model.
 
+### Frozen data for S07
+
+Start from [the S06.5 commands and projections](10-datasets.md#full-s065-run). The offline generator is research-v1. The dashboard generator scale-v1 is independent and excluded from learning. Use the fixed group assignments from cohort-v2. Shared amount stress is a separate experiment from receipt reconstruction or constructor prediction. Recheck the input digests before each fit. Reserve held-out metrics for S09.
+
 ## Model cards to implement
 ### A. DataDNA, unusual record ranking
 Use exact rules as baseline. Train Isolation Forest on standardized training-only numeric inputs such as log amount, time gap, merchant frequency, customer order frequency when observable, local capture count and deviation from merchant median. Mark missing feature values explicitly. Do not treat a high anomaly score as evidence of a duplicate. Select threshold on validation at a fixed review budget, e.g. top 5%. Evaluate precision at budget, recall, PR-AUC and per-error confusion counts. Present ordinary business outliers as a false-positive stress test. Measure whether the model finds anything beyond the rules.
