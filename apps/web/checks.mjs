@@ -256,8 +256,9 @@ try {
     else await p.getByRole('button', { name: 'Research', exact: true }).click()
     await el('.research').waitFor()
     assert.equal(await el('.source').count(), 5)
+    let published
     if (await el('.researchSeed select').count()) {
-      const published = JSON.parse(
+      published = JSON.parse(
         await readFile(new URL('./src/research.local.json', import.meta.url), 'utf8'),
       )
       for (const seed of ['73', '101', '42']) {
@@ -272,8 +273,20 @@ try {
           )
         }
       }
-      if (published.salt) assert.match(await el('.source').nth(3).innerText(), /Official test excluded/)
-      else {
+      if (published.salt) {
+        const source = el('.source').nth(3)
+        const { train, validation, items } = published.salt
+        const text = await source.innerText()
+        assert.match(text, /Official test excluded/)
+        assert(text.includes((train + validation).toLocaleString('en-US') + ' documents'))
+        assert(text.includes(items.toLocaleString('en-US') + ' line items'))
+        assert.deepEqual(
+          await source.locator('.splitCounts strong').allTextContents(),
+          [train, validation].map((n) => n.toLocaleString('en-US')),
+        )
+        await source.evaluate((n) => n.scrollIntoView({ block: 'center' }))
+        await photo(p, 'salt-source-' + width)
+      } else {
         assert.match(await el('.source').nth(3).innerText(), /Gated/)
         await el('.saltAccess summary').click()
         assert.match(await el('.saltAccess').innerText(), /make salt/)
@@ -297,6 +310,15 @@ try {
           record.scores.xgboost.mae_ms.toFixed(4) + ' ms',
         )
         assert.match(await card.innerText(), /validation measurements/)
+        if (record.source === 'salt') {
+          assert(published?.salt, 'SALT model requires verified document counts')
+          await card.locator('summary').first().focus()
+          await p.keyboard.press('Enter')
+          assert.equal(await card.locator('.fitMetrics').count(), 3)
+          await card.evaluate((n) => n.scrollIntoView({ block: 'center' }))
+          await photo(p, 'salt-model-' + width)
+          await p.keyboard.press('Enter')
+        }
         if (record.source === 'olist') {
           await card.evaluate((n) => n.scrollIntoView({ block: 'center' }))
           await photo(p, 'real-runtime-' + width)

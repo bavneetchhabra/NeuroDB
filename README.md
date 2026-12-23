@@ -67,7 +67,7 @@ Open **Research**, select a seed and expand the validation comparisons and train
 
 `make real-grid` measures the Olist and RelBench F1 workloads in the isolated lab. It resumes from checked local results. In **Research**, compare each QueryMind model with its template median and planner-cost baseline. Smaller errors mean closer predictions. The benchmarks do not change indexes on the main database.
 
-**Optional SAP SALT** requires personal approval through the [publisher’s access form](https://huggingface.co/datasets/SAP/SALT). After reviewing the terms and receiving access, use the project environment from above.
+**Optional SAP SALT** requires personal approval through the [publisher’s access form](https://huggingface.co/datasets/SAP/SALT). For browser access, follow the [two-file download and import instructions](docs/10-datasets.md#optional-authorized-import). For a command-line download, sign in using the project environment after receiving access.
 
 ```sh
 .venv-research/bin/python -m pip install -r experiments/salt-requirements.txt
@@ -75,7 +75,7 @@ Open **Research**, select a seed and expand the validation comparisons and train
 make salt
 ```
 
-Keep the token in the local login prompt. See [the SALT import guide](docs/10-datasets.md#sap-salt) for authorized local files, schema checks and the limits of the current verification.
+Keep the token in the local login prompt. Once the files are verified, `make salt` reuses local copies. In **Research**, check SAP SALT for document and line-item counts. Expand **QueryMind · SAP SALT runtime** to compare measured prediction errors. The official SAP test data stays excluded.
 
 ### Approve and restore a change in S05
 

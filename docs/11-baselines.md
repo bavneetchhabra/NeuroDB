@@ -1,11 +1,11 @@
 # S07 · Classical baselines
 
-This is the validation report for local run `20261223T182006Z-f6ffa98e`. All three cohort seeds were frozen before fitting. The held-out evaluation belongs to S09. Sample sizes, timings and scores describe the recorded run. Training on another machine can change the measurements.
+This is the validation report for local run `20261223T183351Z-b129eb3d`. All three cohort seeds were frozen before fitting. The held-out evaluation belongs to S09. Sample sizes, timings and scores describe the recorded run. Training on another machine can change the measurements.
 
 ## Reproduction
 
 1. Follow the [source guide](10-datasets.md) using Python 3.12 or 3.13. Start Docker, run `make setup`, `make demo` and `make test`, then create the research environment from [the pinned dependencies](../experiments/requirements.txt). On macOS, XGBoost needs an OpenMP runtime. This run used Python 3.13.9 with the local Anaconda libomp, scikit-learn 1.7.2 and XGBoost 3.1.3.
-2. Run `make research` once to prepare the permitted inputs and six source-specific SQL trials. Run `make research-audit` to verify existing evidence. The regular application starts without research data or training dependencies.
+2. Run `make research` once to prepare the permitted inputs and six source-specific SQL trials. Run `make research-audit` to verify existing evidence. The regular application starts without research data or training dependencies. To include the optional SALT fit, complete the [authorized import](10-datasets.md#optional-authorized-import) after measuring both grids in step 3. Its `make salt` command includes the training and publication step.
 3. With the lab idle, run `make runtime-grid` for synthetic data followed by `make real-grid` for Olist and rel-f1. Both commands use the isolated worker, reuse verified measurements, log failed attempts separately and resume missing configurations on a retry. Timings are machine-specific. Keep each environment in its own checkout or evidence directory.
 4. Run `make train` for leakage checks, fitting, publication, a new web build and an audit. If the timing grid is incomplete the runtime comparison stays pending. Corrupt evidence fails verification. Use `make train-replay` to refit from frozen rows and the very same observations. It compares every score, loss history, split count and input manifest. Wall time and serialized file bytes are excluded from this equality check.
 5. Open Research. Change the experiment seed to inspect source counts and the corresponding fits. Expand **All validation metrics** and **Training curve**. The runtime experiment pools the three workload seeds with a fixed model seed of 42. Tree count and elapsed fit time are reported for Isolation Forest. Boosted models additionally show their training objective by round.
@@ -29,7 +29,7 @@ To use an existing environment, set RESEARCH_PYTHON to its Python executable. Th
 - Olist supports the common amount experiment and a separate SQL workload. Preserve integer BRL centavos, omit purchase dates and order keys from the model, and keep the synthetic INR model separate. Real datasets repeat under new seeded corruptions. These are repeated experiments on the same underlying records.
 - For rel-f1, predict constructor links from earlier visible races. Every race on a given day is scored before updating history. The candidate pool consists of constructors visible in the last 365 days. Driver and constructor keys define joins only. No names, race outcomes or answer columns enter the feature matrix. This is a custom masking experiment.
 - For synthetic receipts, use research-v1. Generate the candidate list at payment time from matching observed merchant, price and a lag of zero through 30 minutes. Exclude orders reserved by already visible captures. Never add a missing true answer. The production solver still applies its complete pinned snapshot and collision constraints. Ranking runs after reconstruction and cannot alter a bound.
-- SAP SALT needs personal authorization. The [optional import](10-datasets.md#sap-salt) checks the pinned sales tables and supports a separate runtime fit after measurement. This report contains no SALT observations or scores. Treat rel-salt as the same dataset family.
+- The [authorized SALT import](10-datasets.md#sap-salt) verifies the two training tables, derives one observation per document and records a manifest digest in the local run. QueryMind receives only numeric day offsets and item counts. Treat rel-salt as the same dataset family.
 
 ## Validation results
 
@@ -78,7 +78,23 @@ Each source has its own regression model using the plain plan estimates and obse
 | rel-f1 | Linear planner-cost fit | 0.02840 ms | 1.07539× |
 | rel-f1 | XGBoost | 0.02711 ms | 1.05189× |
 
-The rel-f1 advantage over a cost fit was just 0.00129 ms. Treat this as a local validation result. It does not establish a speedup or performance on different hardware. The audit reconstructs each timing table from lab evidence and recomputes all three errors from saved validation predictions. Refit `20261223T182218Z-d963c69f` reproduced all 18 fits from the frozen measurements.
+The rel-f1 advantage over a cost fit was just 0.00129 ms. Treat this as a local validation result. It does not establish a speedup or performance on different hardware. The audit reconstructs each timing table from lab evidence and recomputes all three errors from saved validation predictions. The two earlier real-source fits and all synthetic results were unchanged after the SALT addition.
+
+## QueryMind on SAP SALT
+
+The private source check covered 411,966 documents and 1,916,685 items in the official training files. Only the 329,557 documents created before the date cutoff entered PostgreSQL. Queries summarize or group item counts by document day. The lab compares the same data with and without a B-tree on the day offset. The task is runtime prediction for these SQL queries. The official test files and later validation documents were excluded.
+
+Across seeds 42, 73 and 101, the 156 jobs produced 4,680 paired read timings. Each job checks full result equality. All repetitions and both layouts of each parameter range remain together. Training used 36 configurations and 216 timing medians. Validation used 12 other configurations and 72 timing medians. Four histogram configurations are reserved for S09. Some filter ranges overlap, so the comparison measures prediction for unseen query settings on the same local data.
+
+| Predictor | Mean absolute error | Median Q-error |
+|---|---:|---:|
+| Template median | 2.71587 ms | 3.00810× |
+| Linear planner-cost fit | 0.27095 ms | 1.09005× |
+| XGBoost | 0.23455 ms | 1.07827× |
+
+**Why QueryMind kept the baseline.** In all 144 training and validation jobs the index reduced median read time. Across jobs the median reduction was 92.77%. The median write penalty was 35.19%, and even the smallest penalty was 26.84%, above the 15% limit. QueryMind kept the original layout in every case. This conclusion applies to the measured warm reads and 128-row insert batches on this machine. The model's prediction error does not decide whether to adopt an index.
+
+Refit `20261223T183403Z-79390c41` reproduced all 19 fits, including validation scores, input digests and training curves. Inspect `runtime-salt-42/` in the published run for the model card, grouped timing rows, predictions and fitted model. The three seeds repeat the same SALT source.
 
 ## Artifacts and deployment
 

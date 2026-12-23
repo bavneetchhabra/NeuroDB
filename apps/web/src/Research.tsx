@@ -9,7 +9,7 @@ type Report = {
   samples?: Record<string, Profile>
   cohorts?: Record<string, Record<string, Profile>>
   fixture: number
-  salt?: { train: number; validation: number } | null
+  salt?: { train: number; validation: number; items: number } | null
 }
 const published = import.meta.glob<Report>('./research.local.json', { eager: true, import: 'default' })[
   './research.local.json'
@@ -20,8 +20,29 @@ const datasets = [
   ['synthetic', 'Synthetic scale', 'INR captures · link ranking and amount stress'],
   ['olist', 'Olist', 'BRL payments · amount stress and runtime'],
   ['rel-f1', 'Stanford RelBench', 'Formula 1 results · constructor links and runtime'],
-  ['salt', 'SAP SALT', 'Enterprise sales documents'],
+  ['salt', 'SAP SALT', 'Enterprise sales documents · runtime'],
 ] as const
+
+function SplitCounts({ splits }: { splits: Partial<Counts> }) {
+  const entries = Object.entries(splits)
+  return (
+    <>
+      <div className="splitBar" aria-hidden="true">
+        {entries.map(([key, n]) => (
+          <span key={key} style={{ flex: n }} />
+        ))}
+      </div>
+      <div className="splitCounts">
+        {entries.map(([key, n]) => (
+          <span key={key}>
+            {key}
+            <strong>{fmt.format(n)}</strong>
+          </span>
+        ))}
+      </div>
+    </>
+  )
+}
 
 export function Research({ back }: { back: () => void }) {
   const seeds = Object.keys(published?.cohorts || {})
@@ -39,8 +60,8 @@ export function Research({ back }: { back: () => void }) {
         Dataset sources
       </h2>
       <p>
-        Each seed shows one observed copy. Masked links are simulated errors. Synthetic counts include
-        injected retries.
+        Masked links are simulated errors. Each seed changes which links are hidden. Synthetic counts
+        include injected retries.
       </p>
       {seeds.length > 0 && (
         <label className="researchSeed">
@@ -79,9 +100,12 @@ export function Research({ back }: { back: () => void }) {
               {key === 'salt' && published?.salt ? (
                 <div className="sample">
                   <b>{fmt.format(published.salt.train + published.salt.validation)} documents</b>
+                  <small>{fmt.format(published.salt.items)} line items · Official test excluded</small>
+                  <SplitCounts
+                    splits={{ train: published.salt.train, validation: published.salt.validation }}
+                  />
                   <small>
-                    {fmt.format(published.salt.train)} training · {fmt.format(published.salt.validation)}{' '}
-                    validation · Official test excluded
+                    Only training documents enter the SQL lab. All seeds use the same documents.
                   </small>
                 </div>
               ) : sample ? (
@@ -90,19 +114,7 @@ export function Research({ back }: { back: () => void }) {
                   <small>
                     {fmt.format(total(sample.masked))} masked · Seed {sample.seed}
                   </small>
-                  <div className="splitBar" aria-hidden="true">
-                    {Object.entries(sample.splits).map(([k, n]) => (
-                      <span key={k} style={{ flex: n }} />
-                    ))}
-                  </div>
-                  <div className="splitCounts">
-                    {Object.entries(sample.splits).map(([k, n]) => (
-                      <span key={k}>
-                        {k}
-                        <strong>{fmt.format(n)}</strong>
-                      </span>
-                    ))}
-                  </div>
+                  <SplitCounts splits={sample.splits} />
                 </div>
               ) : key === 'salt' ? (
                 <div className="saltAccess">

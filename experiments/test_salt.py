@@ -3,8 +3,9 @@
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+import json
 import shutil
+import unittest
 from unittest.mock import patch
 
 import pyarrow as pa
@@ -69,12 +70,35 @@ class ImportTests(unittest.TestCase):
         with self.fixture():
             result = salt.prepare(self.folder)
             self.assertEqual(salt.prepare(self.folder), result)
-            self.assertEqual(salt.public_summary(), dict(train=400, validation=100))
+            self.assertEqual(
+                salt.public_summary(), dict(train=400, validation=100, items=500)
+            )
             train = self.folder / salt.VERSION / "train.csv"
             self.assertEqual(train.read_text().splitlines()[0], "day_offset,items")
             self.assertNotIn("sensitive", train.read_text())
             train.write_text("changed")
             with self.assertRaises(ValueError):
+                salt.verified()
+
+    def test_split_integrity_and_model_provenance(self):
+        with self.fixture():
+            manifest = salt.prepare(self.folder)
+            report = dict(
+                records=[dict(source="salt")],
+                inputs={salt.VERSION: salt.manifest_digest()},
+            )
+            salt.check_run(report)
+            path = self.folder / salt.VERSION / "manifest.json"
+            manifest["items"] += 1
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "totals"):
+                salt.public_summary()
+            with self.assertRaisesRegex(ValueError, "manifest changed"):
+                salt.check_run(report)
+            manifest["items"] -= 1
+            manifest["days"] -= 1
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "chronology"):
                 salt.verified()
 
     def test_duplicate_or_orphan(self):

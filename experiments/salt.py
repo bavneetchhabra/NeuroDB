@@ -182,21 +182,59 @@ def verified():
         raise ValueError("SALT revision mismatch")
     for name, checksum in INFO["files"].items():
         verify(folder / name, checksum)
+    if type(manifest["days"]) is not int or manifest["days"] < 1:
+        raise ValueError("Invalid SALT cutoff")
+    total_items = total_docs = empty = 0
     for part in ("train", "validation"):
         name = part + ".csv"
         verify(path / name, manifest["outputs"][name])
         with (path / name).open(newline="") as f:
-            rows = sum(1 for _ in csv.DictReader(f))
+            reader = csv.reader(f, strict=True)
+            if next(reader, None) != ["day_offset", "items"]:
+                raise ValueError("Unexpected SALT projection columns")
+            rows = 0
+            for day, items in reader:
+                offset, count = int(day), int(items)
+                if (
+                    offset < 0
+                    or count < 0
+                    or (offset < manifest["days"]) != (part == "train")
+                ):
+                    raise ValueError("SALT chronology or item count mismatch")
+                rows += 1
+                total_items += count
+                empty += count == 0
         if rows != manifest["split"][part] or rows <= 0:
             raise ValueError("Invalid SALT split size")
+        total_docs += rows
+    if (total_docs, total_items, empty) != (
+        manifest["documents"],
+        manifest["items"],
+        manifest["empty_documents"],
+    ):
+        raise ValueError("SALT document or item totals changed")
     return manifest
+
+
+def manifest_digest():
+    return digest(raw("salt").parent / VERSION / "manifest.json")
+
+
+def check_run(report):
+    if any(r["source"] == "salt" for r in report["records"]):
+        if report["inputs"].get(VERSION) != manifest_digest():
+            raise ValueError("SALT manifest changed since training")
 
 
 def public_summary():
     report = verified()
     if report is None:
         return None
-    return {part: report["split"][part] for part in ("train", "validation")}
+    return dict(
+        train=report["split"]["train"],
+        validation=report["split"]["validation"],
+        items=report["items"],
+    )
 
 
 def prepare(local=None):

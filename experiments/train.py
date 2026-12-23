@@ -301,8 +301,12 @@ def train():
             )
     run("runtime", "synthetic", 42, lambda folder: runtime(folder, 42))
     for src in real_runtime.REAL:
-        if src == "salt" and not (real_runtime.ROOT / "salt").is_dir():
-            continue
+        if src == "salt":
+            if not (real_runtime.ROOT / "salt").is_dir():
+                continue
+            from .salt import VERSION, manifest_digest
+
+            report["inputs"][VERSION] = manifest_digest()
         run("runtime", src, 42, lambda folder: runtime(folder, 42, src))
     return root
 

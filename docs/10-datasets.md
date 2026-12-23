@@ -26,7 +26,7 @@ Candidate tasks include enterprise field completion, relational classification a
 
 #### Optional authorized import
 
-The public [revision metadata](https://huggingface.co/api/datasets/SAP/SALT/revision/e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8?blobs=true) supplies the SHA-256 digests in `experiments/sources.json`. The importer reads only `I_SalesDocument_train.parquet` and `I_SalesDocumentItem_train.parquet`. It leaves the official test release, customer, address and prejoined files alone. No authorized rows have been verified for the recorded run.
+The public [revision metadata](https://huggingface.co/api/datasets/SAP/SALT/revision/e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8?blobs=true) supplies the SHA-256 digests in `experiments/sources.json`. The importer reads only `I_SalesDocument_train.parquet` and `I_SalesDocumentItem_train.parquet`. It leaves the official test release, customer, address and prejoined files alone. The 2026-12-24 run verified both authorized files against these hashes. Only aggregate results are included here.
 
 Complete the research setup in [README](../README.md#research-datasets) first. If you accept the publisher’s terms, obtain access using your own Hugging Face account. Use the local login prompt for a read token with access to SAP/SALT. Keep credentials out of project files and chat.
 
@@ -36,10 +36,10 @@ Complete the research setup in [README](../README.md#research-datasets) first. I
 make salt
 ```
 
-If you already have both authorized original files at the pinned revision, use these commands instead. Replace the directory with the folder containing both files.
+For website access, sign in through your browser and save the two training files, [sales documents](https://huggingface.co/datasets/SAP/SALT/resolve/e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8/I_SalesDocument_train.parquet?download=true) and [document items](https://huggingface.co/datasets/SAP/SALT/resolve/e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8/I_SalesDocumentItem_train.parquet?download=true). With the authorized original files already on disk, you can skip terminal login. Point the importer at the folder containing both files.
 
 ```sh
-.venv-research/bin/python -m experiments.salt --local /path/to/authorized/files
+.venv-research/bin/python -m experiments.salt --local "$HOME/Downloads"
 make salt
 ```
 
@@ -86,7 +86,9 @@ Under ignored `artifacts/datasets/<source>/<revision>/`, raw contains original b
 | Olist | 99,441 orders and 103,886 payments | 103,877 | 62,326 | 20,775 | 20,776 | 5,140 |
 | RelBench rel-f1 | 1,101 races and 26,080 results | 26,080 | 18,469 | 1,854 | 5,757 | 1,211 |
 | Synthetic research-v1 | 10,000 orders and 8,500 captures | 8,584 including retries | 5,196 | 1,658 | 1,730 | 424 |
-| SAP SALT | Access pending | — | — | — | — | — |
+| SAP SALT | 411,966 documents and 1,916,685 items | 411,966 documents | 329,557 | 82,409 | Official test excluded | No masking |
+
+The SALT projection is shared across seeds. All items linked to a document, all documents had at least one item, and document keys and document/item pairs were unique. The cutoff at 2020-01-13 keeps 1,574,430 items in the earlier partition and 342,255 in the later partition. The median item count per document changed from two to one. The training partition covers 724 active dates in a 741-day span. QueryMind uses its two numeric columns for fixed range queries. Its workload validation measures new query configurations on the earlier partition. The later documents stay outside the SQL lab. No native SAP classification target is evaluated.
 
 Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. The [S07 report](11-baselines.md) lists the later model validation results separately.
 
@@ -110,7 +112,7 @@ Use `experiments.freeze.location(source, seed)` and `verify_frozen` for the sele
 - **Synthetic** uses the research-v1 random stream, separate from the scale-v1 demo even for identical seed numbers. The frozen calendar covers 90 days split at day offsets 54 and 72. Each link, retry or swapped pair stays on one day. The standard observed copy targets 5% missing links with competing unpaid orders, 1% repeated records, 1% same-day plausible swaps and 1% amount changes. Each manifest records achieved counts and rates. Separate 1% and 15% missing-link variants support stress testing. Unseen-merchant controls reserve M19 and M20 for chronological test rows and omit those merchants during training and validation.
 - **Shared amount stress** uses only the observed amount, with a tenfold multiplier on a seeded 1% sample per split rounded down. Use shared_observed for Olist and synthetic data. Join event keys only inside the evaluation or training-loss code. Fit transformations separately per source on training data. Compare at the same review budget. Keep BRL centavos and INR paise distinct.
 - **Relational inputs** keep masked Olist order links out of the feature projection and omit purchase day entirely. For rel-f1, event, race, driver and constructor keys identify nodes only. Build history strictly before the prediction day. The audit exercises both graph directions, hidden links, sibling groups, future rows, remapped identifiers and shuffled rows. Each model still needs its own feature and split audit before fitting.
-- **SALT** and rel-salt remain outside cohort-v2. The opt-in SALT import has its own manifest and supports only the QueryMind document workload. Publisher rows, schema and task suitability remain unverified until authorized import.
+- **SALT** and rel-salt remain outside cohort-v2. The opt-in SALT import has its own manifest and supports only the QueryMind document workload. Verified the document and item schema on the authorized release. Each local SALT fit records the manifest digest. The audit checks both file hashes, the date boundary, row counts and item totals before publishing.
 
 ### Source-specific QueryMind measurements
 

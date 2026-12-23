@@ -48,7 +48,7 @@
 .splitBar span:nth-child(2) {
   background: var(--pink);
 }
-.splitBar span:last-child {
+.splitBar span:nth-child(3) {
   background: var(--gold);
 }
 .splitCounts {

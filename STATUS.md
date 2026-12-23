@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S08 GraphSAGE on the frozen candidate sets from [S07](docs/11-baselines.md). Keep held-out model evaluation sealed until S09. SALT remains gated.
+**Next target** S08 GraphSAGE on the frozen candidate sets from [S07](docs/11-baselines.md). Keep held-out model evaluation sealed until S09. The authorized SAP SALT training files are verified locally and support the QueryMind runtime comparison.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -13,8 +13,8 @@
 | S04 | One Receipt Challenge | Verified locally | T11, T12, T25, 64 seeded comparisons and Chrome at three sizes |
 | S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
 | S06 | QueryMind | Verified locally | T18–T21, three live jobs and artifacts/s06/ |
-| S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six real projection trials. SALT and rel-salt excluded. |
-| S07 | ML baselines | Verified locally on validation | T22–T24, 18 fits, 168 synthetic and 312 real-source jobs, exact replay |
+| S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six original projection trials. SALT verified separately for QueryMind. rel-salt excluded. |
+| S07 | ML baselines | Verified locally on validation | T22–T24, 19 fits, 168 synthetic and 468 real-source jobs, exact replay |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
 | S09 | Evidence report | Planned | experiment bundle |
 | S10 | Release | Planned | independent setup rehearsal |
@@ -145,3 +145,12 @@ S08 should reuse the published ranking directories' candidates.json files, obser
 - Added an opt-in importer in `experiments/salt.py`, pinned the two official training-file digests and added the SALT lab projection. The publisher requires account consent. No authorized files or login were available. Only artificial Parquet tables and artificial PostgreSQL rows exercised this path. Actual schema, sample size, coverage and scores are pending. Follow [the SALT steps](docs/10-datasets.md#sap-salt) after access is approved. Do not use rel-salt as an independent evaluation.
 - Verified `make real-grid`, fitting and publication, `make train-replay`, `make research-audit`, Ruff, `make test` (62 portable and 7 PostgreSQL tests), `.venv-research/bin/python -m unittest -v experiments.test_salt` (5 tests) and `NEURODB_PREVIEW=1 make browser` at 1440×900, 768×1024 and 390×844. The audit checked all 144 real validation predictions against measured targets. Local logs are in `artifacts/s07/sources/`, raw lab jobs in `artifacts/s07/real-grid-v1/` and versioned model cards in `artifacts/s07/runs/`.
 - To demonstrate, open Research on the S07 preview at http://127.0.0.1:8007/ and expand the QueryMind Olist and RelBench F1 comparisons. Open **How to connect SALT** for access guidance. Next, reuse the latest published S07 candidate lists for S08.
+
+### 2026-12-24 · Authorized SAP SALT training data
+
+- Imported the two pinned training files with `.venv-research/bin/python -m experiments.salt --local "$HOME/Downloads"` after browser download. Preserved the originals under ignored `artifacts/datasets/salt/`. Verified 411,966 sales documents and 1,916,685 line items. No orphan items or empty documents. The split at 2020-01-13 keeps 329,557 documents for the lab and 82,409 separate. The official test release remains untouched.
+- The importer, trainer, publisher and evidence audit check the SALT totals, chronological cutoff and manifest identity. Research shows document and item counts, split sizes and the separate runtime fit. Only aggregate counts and model summaries enter the web app.
+- Ran `.venv-research/bin/python -m experiments.real_runtime --source salt` on the isolated PostgreSQL lab for 156 jobs and 4,680 paired reads. Then `make salt` verified the cached files and measurements, checked leakage and trained run `20261223T183351Z-b129eb3d`. The integrated `make research-audit` verified all 216 real-source validation predictions. Run `20261223T183403Z-79390c41` from `make train-replay` reproduced all 19 model fits.
+- The [SALT results](docs/11-baselines.md#querymind-on-sap-salt) use 216 training and 72 validation timings. XGBoost validation MAE was 0.23455 ms, compared with 0.27095 ms for planner cost and 2.71587 ms for template medians. Every one of the 144 nonreserved jobs kept the baseline because write overhead exceeded 15%. No main database indexes changed.
+- Scope is SQL runtime prediction on the two normalized SALT training tables. No SAP field classifier, rel-salt duplication, production repair or official test evaluation was performed. Logs stay in `artifacts/s07/salt/` and raw trials in `artifacts/s07/real-grid-v1/salt/`.
+- Verified six importer tests, Ruff, the production web build, `make test` (62 portable and seven PostgreSQL tests) and `NEURODB_PREVIEW=1 make browser` at 1440×900, 768×1024 and 390×844. Both existing API health checks returned ready. Open Research at http://127.0.0.1:8007/ and scroll to **SAP SALT** and **QueryMind · SAP SALT runtime**. Expand the metrics and training curve. The next milestone is S08 using the latest frozen ranking candidates.

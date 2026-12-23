@@ -143,6 +143,9 @@ def publish(root):
                 != report["inputs"][f"{src}-{seed}"]
             ):
                 raise ValueError("Cohort changed after training")
+    from .salt import check_run
+
+    check_run(report)
     pending = {(task, src, seed) for task, src in TASKS for seed in SEEDS} | {
         ("runtime", "synthetic", 42)
     }

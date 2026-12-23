@@ -14,7 +14,7 @@ from .measure import LOG, validate
 def audit_bundle(web, profiles):
     published = json.loads((web / "src/research.local.json").read_text())
     fixture = json.loads((HERE.parent / "starter/fixture.json").read_text())
-    from .salt import public_summary
+    from .salt import check_run, public_summary
 
     expected = {"cohorts": profiles, "fixture": len(fixture["payments"])}
     salt = public_summary()
@@ -32,6 +32,7 @@ def audit_bundle(web, profiles):
             raise ValueError("Invalid run ID")
         run = RUNS / public["id"]
         metrics = json.loads((run / "metrics-v1.json").read_text())
+        check_run(metrics)
         if public != {
             "schema": "baselines-v1",
             "id": metrics["id"],
@@ -89,6 +90,10 @@ def audit_bundle(web, profiles):
         "resultId,",
         "constructor_id",
         "driver_id",
+        "day_offset,items",
+        "salt-documents-v1",
+        "SALESDOCUMENTITEM",
+        "CREATIONDATE",
     )
     text = "\n".join(
         p.read_text() for p in files if p.suffix in (".html", ".js", ".css", ".json")
