@@ -110,3 +110,7 @@ def check_analysis(test, client, reader, key, other):
             0,
         )
     print("T08: PostgreSQL agrees with starter. Four mappings, each 1200000 paise.")
+
+    from test_challenge import check_challenge
+
+    check_challenge(test, client, reader, path, create, other, golden)

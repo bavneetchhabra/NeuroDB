@@ -1,0 +1,205 @@
+"""Read-only challenges. The pre-choice response deliberately has a narrow schema."""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import text
+
+from .analysis import compute, saved
+from .decision import after_receipt, endpoints, questions, scores
+from .practice import demo_evidence, practice
+from .proof import Incomplete, restrict, totals
+from .reports import ReportError, SafeInt
+
+State = Literal["complete", "unresolved", "too_large"]
+Seed = Annotated[int | None, Query(ge=0, le=2**31 - 1)]
+
+
+class Check(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["demo", "hypothetical"]
+    payment_id: str = Field(min_length=1)
+    order_id: str | None = None
+
+    @model_validator(mode="after")
+    def validate_mode(self):
+        if self.mode == "demo" and "order_id" in self.model_fields_set:
+            raise ValueError("Demo receipts come from the server.")
+        return self
+
+
+class Receipt(BaseModel):
+    payment_id: str
+    amount_paise: SafeInt
+
+
+class Round(BaseModel):
+    state: State
+    city: str
+    seed: int | None
+    observed_paise: SafeInt
+    choices: list[Receipt]
+    reason: str | None = None
+
+
+class Bounds(BaseModel):
+    min_paise: SafeInt
+    max_paise: SafeInt
+    scenario_count: str
+
+
+class Comparison(Bounds):
+    payment_id: str
+    order_id: str
+    remaining_paise: SafeInt
+    reduction_paise: SafeInt
+    guaranteed_paise: SafeInt
+
+
+class Witness(BaseModel):
+    links: dict[str, str]
+    cities: dict[str, str]
+    total_paise: SafeInt
+
+
+class Challenge(BaseModel):
+    state: State
+    hypothetical: bool
+    reason: str | None = None
+    before: Bounds | None = None
+    witnesses: list[Witness] | None = None
+    visitor: Comparison | None = None
+    suggested: Comparison | None = None
+    reduction_paise: SafeInt | None = None
+    conditional: dict | None = None
+    options: dict[str, dict[str, str]] | None = None
+
+
+def load_round(db, run_id, seed):
+    run, case = saved(db, run_id, required=False)
+    if run.request.template != "Q1":
+        raise ReportError("Choose a city total to play.", 409, "unsupported_report")
+    if seed is not None:
+        city, case = practice(seed)
+        observed = totals(case, case.get("fixed", {}))[city]
+        return city, case, observed, None
+    if case is None:
+        case = compute(db, run.request)
+    generator = db.scalar(
+        text("SELECT generator_version FROM dataset WHERE id=:id"),
+        {"id": run.request.dataset_id},
+    )
+    return run.request.city, case, run.observed_rows[0]["total_paise"], generator
+
+
+def compare(case, city, selection, answers):
+    hypothetical = selection.mode == "hypothetical"
+    if case["state"] != "complete":
+        return Challenge(
+            state=case["state"], hypothetical=hypothetical, reason=case["conflicts"][0]
+        )
+    options = questions(case)
+    pid = selection.payment_id
+    if pid not in options:
+        raise ReportError("Choose an available payment.")
+    if hypothetical and not selection.order_id:
+        return Challenge(
+            state="unresolved", hypothetical=True, reason="unreadable_receipt"
+        )
+
+    impact, best = scores(case, city)
+    initial = case["conditional"]
+    width = initial["max_paise"] - initial["min_paise"]
+    try:
+        # Condition a possible world once. Never apply the visitor's information
+        # to the competing policy's initial interval.
+        if hypothetical:
+            groups = restrict(case["groups"], {pid: selection.order_id})
+            # Keep the demo answer for other groups where compatible.
+            answers = {
+                p: o
+                for g in groups
+                for p, o in max(
+                    g["matches"],
+                    key=lambda m: sum(answers.get(k) == v for k, v in m.items()),
+                ).items()
+            }
+        else:
+            if any(k not in answers for k in options):
+                return Challenge(
+                    state="unresolved", hypothetical=False, reason="unreadable_receipt"
+                )
+            restrict(case["groups"], {p: answers[p] for p in options})
+
+        def check(payment):
+            oid = answers[payment]
+            result = after_receipt(case, city, payment, oid)
+            remaining = result["max_paise"] - result["min_paise"]
+            return (
+                Comparison(
+                    **result,
+                    payment_id=payment,
+                    order_id=oid,
+                    remaining_paise=remaining,
+                    reduction_paise=width - remaining,
+                    guaranteed_paise=impact[payment],
+                ),
+                result,
+            )
+
+        visitor, conditional = check(pid)
+        suggested = check(best)[0] if best else None
+    except Incomplete:
+        return Challenge(
+            state="unresolved",
+            hypothetical=hypothetical,
+            reason="contradictory_receipt",
+        )
+    return Challenge(
+        state="complete",
+        hypothetical=hypothetical,
+        before=Bounds(**initial),
+        witnesses=endpoints(case, city),
+        visitor=visitor,
+        suggested=suggested,
+        reduction_paise=visitor.reduction_paise,
+        options={
+            p: {o: case["cities"][o] for o in orders} for p, orders in options.items()
+        },
+        conditional=dict(conditional, impact_paise=impact, next_check=best),
+    )
+
+
+def challenge_routes(engine):
+    router = APIRouter(prefix="/api/v1/runs/{run_id}")
+
+    @router.get("/challenge", operation_id="startChallenge")
+    def start(run_id: UUID, seed: Seed = None) -> Round:
+        with engine.connect() as db:
+            city, case, observed, _ = load_round(db, run_id, seed)
+        choices = [
+            Receipt(payment_id=p, amount_paise=case["amounts"][p])
+            for p in questions(case)
+        ]
+        return Round(
+            state=case["state"],
+            city=city,
+            seed=seed,
+            observed_paise=observed,
+            choices=choices,
+            reason=case["conflicts"][0] if case["conflicts"] else None,
+        )
+
+    @router.post(
+        "/challenge", operation_id="checkReceipt", response_model_exclude_unset=True
+    )
+    def reveal(run_id: UUID, selection: Check, seed: Seed = None) -> Challenge:
+        with engine.connect() as db:
+            city, case, _, generator = load_round(db, run_id, seed)
+        if case["state"] == "complete" and selection.payment_id not in questions(case):
+            raise ReportError("Choose an available payment.")
+        return compare(case, city, selection, demo_evidence(case, generator, seed))
+
+    return router

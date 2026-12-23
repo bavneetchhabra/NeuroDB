@@ -12,6 +12,7 @@ The proposed OpenAPI 3.1 document in contracts/openapi.json defines the target, 
 | POST /runs/{run_id}/scenarios | Analyze a pinned report once and return the first requested page | S03 |
 | GET /runs/{run_id}/scenarios | Page through complete mappings or inspect the reason for an incomplete search | S03 |
 | GET /runs/{run_id}/findings | Payment evidence, reason codes and every eligible order | S03 |
+| GET /runs/{run_id}/challenge | Start a Q1 challenge with neutral payment IDs and amounts | S04 |
 | POST /runs/{run_id}/challenge | Preview one supplied receipt or reveal one synthetic demo receipt | S04 |
 | POST /runs/{run_id}/review | Append an authorized decision on a current finding | S05 |
 | GET /datasets/{dataset_id}/history | Versions and review history | S05 |
@@ -34,9 +35,31 @@ Findings and scenarios accept limit (default 50, maximum 100) and zero-based off
 
 The response includes coverage before city filtering, retry IDs, connected group sizes and counts. A complete conditional summary supplies a decimal-string scenario_count, assumptions, paired city ranges in paise, Q1 witnesses or Q3 ledger possibilities. Scenario links show missing assignments only. Totals include fixed links exactly once. If the state is unresolved or too_large, scenarios is empty and conditional is absent. See conflicts and findings for the reason. Conflicting references, unrecognized orders, mismatches, swaps and reused assignments require review. The two-second cooperative computation budget includes time spent reading the case. It is separate from HTTP transit and evidence storage time.
 
+### S04 One Receipt Challenge
+
+Both methods require a pinned Q1 run. The service uses its saved analysis when available and otherwise computes the same case in memory. Q2 and Q3 return 409. Omit the seed to play the selected report. Supply the same integer query parameter `?seed=81` to both methods for an independent four-payment practice case. Seeds range from 0 through 2147483647. The practice case has its own city and observed amount.
+
+GET returns only state, reason, city, seed, observed_paise and choices. Each choice contains payment_id and amount_paise. An empty list with complete state means no in-scope payment has multiple feasible orders. Incomplete cases also have empty choices and include a reason.
+
+The client records the choice in memory before POST. The two supported request forms are illustrated below.
+
+```json
+{"mode":"demo","payment_id":"P3"}
+```
+
+```json
+{"mode":"hypothetical","payment_id":"P3","order_id":"O5"}
+```
+
+A demo request rejects order_id. The service uses synthetic receipts from `apps/api/neurodb/demo_receipts.json` or, for practice, a repeatable feasible mapping for the seed. A hypothetical answer selects a compatible world that retains as many other demo links as possible. An unreadable or contradictory answer returns unresolved without bounds. An unavailable payment in a complete case returns 422.
+
+On success, before describes the initial range. The two witnesses show its low and high totals with uncertain links and cities. Fixed payments contribute once. Options map each available payment to feasible order IDs and their cities. The visitor and suggested objects each give one receipt, its remaining interval, scenario count, actual reduction, remaining width and guaranteed reduction. Both start from the original case and use one common world. Suggested is null if every guarantee is zero.
+
+The conditional bounds and witnesses describe the visitor’s remaining possibilities. The decision fields conditional.impact_paise and conditional.next_check refer to the original choice. They appear only after selection. No challenge operation creates a run, stores an analysis or changes a version. Starting a city report uses the usual POST runs operation.
+
 ### Response semantics
 - observed_rows contain the actual fixed query results. Q1 has total_paise. Q2 has city, captures, total_paise. Q3 has payment_id, captured_at, city, amount_paise. For approved versions show the version's true join under a version badge. Missing links remain visible.
-- state is observed_only before exact analysis, complete when all modeled assignments were considered, unresolved or too_large otherwise. conditional is absent unless complete. Q1 includes min_paise, max_paise, scenario_count, next_check (nullable), impact_paise by payment, assumptions and two witnesses. Q2 includes per-city intervals. Q3 includes definite and possible rows. Keep count as a decimal string for products beyond safe integer range.
+- state is observed_only before exact analysis, complete when all modeled assignments were considered, unresolved or too_large otherwise. conditional is absent unless complete. Q1 includes min_paise, max_paise, scenario_count, assumptions and two witnesses. The challenge POST adds next_check (nullable) and impact_paise by payment. Q2 includes per-city intervals. Q3 includes definite and possible rows. Keep count as a decimal string for products beyond safe integer range.
 - Map starter observed.Pune to Q1 observed_rows[0].total_paise. Map conditional_ranges.Pune to conditional.min_paise/max_paise. Map starter impact and next_check to their conditional counterparts. Use the fixture to test all four candidate worlds, without returning the hidden correct answer in advance.
 - Review actions approve, reject and defer require a current finding. Approval of a missing link requires an eligible order. An exclusion targets the redundant capture only. Both require a human reason and a synthetic evidence reference. Reject and defer cannot supply replacement values. A restore requires an older version and reason. Review response fields contain the resulting head even for no-op actions.
 - The default demo uses fixed mock receipts P2 → O2 and P3 → O4 behind the challenge service. A separate supplied-evidence mode can demonstrate O5 as an alternative. Mark a supplied answer as hypothetical. Do not expose offline evaluation labels through any service. Store challenge attempts as a separate log or session state. Every comparison uses the same blind case for both policies.

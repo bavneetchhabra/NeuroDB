@@ -90,14 +90,10 @@ def saved(db, run_id, required=True):
     return result, row.proof
 
 
-def record(db, run_id):
-    run, proof = saved(db, run_id, required=False)
-    if proof is not None:
-        return proof
-    request = run.request
+def compute(db, request):
     start = monotonic()
     orders, payments = snapshot(db, request)
-    proof = analyze(
+    return analyze(
         orders,
         payments,
         request.start_utc,
@@ -107,6 +103,14 @@ def record(db, run_id):
         DEADLINE - (monotonic() - start),
         merchant=request.merchant,
     )
+
+
+def record(db, run_id):
+    run, proof = saved(db, run_id, required=False)
+    if proof is not None:
+        return proof
+    request = run.request
+    proof = compute(db, request)
     findings = proof.pop("findings")
     proof["rules_version"] = VERSION
     inserted = db.scalar(

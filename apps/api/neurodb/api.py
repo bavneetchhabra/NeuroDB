@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from neurodb.db import database
 from neurodb.analysis import routes, saved
+from neurodb.challenge import challenge_routes
 from neurodb.reports import Catalog, NewRun, ReportError, Run, catalog, execute
 
 app = FastAPI(title="NeuroDB")
@@ -64,6 +65,8 @@ def invalid(request, exc):
 
 @app.exception_handler(RequestValidationError)
 def validation(request, exc):
+    if request.url.path.endswith("/challenge"):
+        return invalid(request, ReportError("Check the payment, receipt mode and case seed."))
     return invalid(request, ReportError("Check filters, version and UTC interval (1–31 days or part of a day)."))
 
 
@@ -88,4 +91,5 @@ def get_run(run_id: UUID) -> Run:
 
 
 app.include_router(routes(engine))
+app.include_router(challenge_routes(engine))
 app.mount("/", StaticFiles(directory="/web", html=True), name="dashboard")

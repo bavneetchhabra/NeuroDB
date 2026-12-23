@@ -4,6 +4,7 @@ import '@fontsource-variable/schibsted-grotesk'
 import { Lens } from './Lens'
 import { Workspace, reports, type Template } from './Workspace'
 import './styles.css'
+import './challenge.css'
 
 const themes = ['Aurora', 'Sunset', 'Ocean', 'Candy', 'Midnight', 'Forest']
 function Palette() {
@@ -55,10 +56,12 @@ function App() {
   const [template, select] = useState<Template>('Q1')
   const [sql, preview] = useState(false)
   const [active, activate] = useState(false)
-  function open(showSQL = false, query = template) {
+  const [playing, play] = useState(false)
+  function open(query = template, challenge = false) {
+    play(challenge)
     activate(true)
     select(query)
-    preview(showSQL)
+    preview(false)
     const node = document.getElementById('reports')!
     node.focus({ preventScroll: true })
     node.scrollIntoView()
@@ -94,7 +97,7 @@ function App() {
         </a>
         <nav aria-label="Reports">
           {reports.map((r) => (
-            <button key={r.id} onClick={() => open(false, r.id)}>
+            <button key={r.id} onClick={() => open(r.id)}>
               {r.title}
             </button>
           ))}
@@ -117,14 +120,14 @@ function App() {
             </h1>
             <p>
               A missing payment link can change a city’s revenue.
-              <br className="wide" /> See what SQL counts and what it leaves out.
+              <br className="wide" /> Which receipt would tell you the most?
             </p>
             <div className="actions">
-              <button className="ink" onClick={() => open()}>
-                Open report
+              <button className="ink" onClick={() => open('Q1', true)}>
+                Try the challenge
               </button>
-              <button className="glass" onClick={() => open(true)}>
-                View SQL
+              <button className="glass" onClick={() => open()}>
+                Open report
               </button>
             </div>
             <button className="scroll micro" onClick={() => open()}>
@@ -133,7 +136,7 @@ function App() {
           </div>
           <Lens />
         </section>
-        <Workspace {...{ template, select, sql, preview, active, activate }} />
+        <Workspace {...{ template, select, sql, preview, active, activate, playing, play }} />
       </main>
       <footer>
         <Palette />

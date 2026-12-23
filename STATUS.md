@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S04. S01 through S03 passed local checks.
+**Next target** S05. S01 through S04 passed local checks.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | S01 | PostgreSQL and seed | Verified locally | See 2026-12-22 verification below |
 | S02 | Reports and initial UI | Verified locally | See S02 notes and artifacts/s02/ |
 | S03 | Integrity and alternatives | Verified locally | T06–T10, T28–T29, starter parity and Chrome |
-| S04 | One Receipt Challenge | Planned | paired worlds and score |
+| S04 | One Receipt Challenge | Verified locally | T11, T12, T25, 64 seeded comparisons and Chrome at three sizes |
 | S05 | Review and branches | Planned | rollback and race tests |
 | S06 | QueryMind | Planned | paired measurements and equality |
 | S07 | ML baselines | Planned | held-out evaluation |
@@ -62,3 +62,12 @@ Append date, milestone, change summary, commands and outcomes, blockers, decisio
 - Verified make test (29 portable tests, including 100 randomized comparisons and a factored 8^20 case, and real PostgreSQL integration), make web, make demo, make browser and Ruff on new modules. T06–T10 and T28–T29 passed. Applied migration 0003 to existing demo and empty testdb. Repeated concurrent analysis returns one saved case. Local logs and screenshots are in artifacts/s03/. Hosted CI was not observed.
 - Compared the live API with starter.demo.analyze on run 4ba6b59f-e60e-4a46-ae6a-c312bf15be7f. The observed figures, candidates, retry, capture sums, bounds and all four mappings matched. Demonstrate City total → Analyze payments → ProofDB · Scenarios. The ₹1,000 payment stays in Pune, while the ₹600 payment crosses cities. Each scenario totals ₹12,000. These are possibilities under the rules. No approvals were made.
 - Next is S04, the One Receipt Challenge.
+
+### 2026-12-23 · S04
+- Added decision.py, challenge.py, practice.py and isolated synthetic demo_receipts.json. Analysis now supports read-only computation from a pinned city report. The GET response contains no receipt answer, score, order or suggested payment. After the visitor chooses, POST compares two independent one-check decisions on the same starting possibilities and receipt evidence. The highest positive worst-case reduction wins, with ties resolved by payment ID. Missing or contradictory evidence leaves the result unresolved. Updated contracts/openapi.json, docs/04-interfaces.md and README.md.
+- Added Challenge.tsx and challenge.css to the existing hero and workspace. Keyboard users can select with Tab and Enter or Space, compare remaining ranges, read the two endpoint mappings, try an alternative answer, replay or choose four new blind receipts. The larger example varies payment and order IDs, cities, prices and evidence by seed. Attempts stay in React memory. Opening a report still records a pinned run. Playing creates no saved analysis, review or approved version. No evaluation labels are used.
+- Verified T11, T12 and T25. Pune starts at ₹10,000 observed and ₹11,000–₹11,600 conditional. Checking P2 leaves ₹600 of uncertainty. P3 removes ₹600 whether it links to O4 (₹11,600) or O5 (₹11,000). Both endpoint examples keep P2 on O2. Also tested Bengaluru, no candidate, forced links, zero gain, a tie, a worst-case answer with no improvement, changing seeds, rejected inputs and unchanged database contents.
+- Passed make test with 34 portable tests and the PostgreSQL 17 integration flow on disposable testdb. tests/test_decision.py compares local scoring with full partitions of all 16 worlds for each of 64 practice seeds. apps/api/test_challenge.py covers HTTP, schema and database checks. The original starter is unchanged. Ruff passed on the touched Python modules. TypeScript and Vite passed via make web. The API was restarted locally at migration 0003.
+- Passed make browser with Playwright and installed Chrome at 1440×900, 768×1024 and 390×844. Reviewed desktop and phone choices and results, tablet comparisons, blind play and Midnight contrast. The new hero actions keep the S02 reference layout. On the phone the lens stays above the text and controls, the receipts stay paired and results stack. Adjusted currency spacing and explained same-city orders after visual review. Checks cover equal receipt styling, no early reveal request, keyboard focus, replay, two blind seeds per size, SQL and report regression, mouse and emulated touch, reduced motion, fallback, six palettes with reload and axe. Lowest sampled desktop intro contrast was 7.55 to 1.
+- Logs and captures are local in ignored artifacts/s04/, including challenge-, comparison-, worlds-, blind- and hypothetical- screenshots by width. Browser checks simulate failures and unreadable evidence. Normal results use the running backend. Physical devices, screen readers, other browsers and hosted CI remain unverified. Blind practice is a teaching exercise. The held-out study remains scheduled for S09.
+- Next is S05. Implement reviewer authorization, append-only corrections, concurrent head checks, history and restore. Keep challenge attempts separate from approved actions.

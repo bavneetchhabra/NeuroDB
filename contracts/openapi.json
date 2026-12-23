@@ -260,11 +260,108 @@
       }
     },
     "/runs/{run_id}/challenge": {
-      "post": {
-        "operationId": "checkReceipt",
+      "get": {
+        "summary": "Start",
+        "operationId": "startChallenge",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Round"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Application error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Reveal",
+        "operationId": "checkReceipt",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Check"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
@@ -280,27 +377,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "run_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Check"
               }
             }
           }
@@ -969,35 +1045,41 @@
         }
       },
       "Check": {
-        "type": "object",
-        "required": [
-          "payment_id",
-          "mode"
-        ],
-        "additionalProperties": false,
         "properties": {
-          "payment_id": {
-            "type": "string"
-          },
           "mode": {
             "type": "string",
             "enum": [
               "demo",
               "hypothetical"
-            ]
+            ],
+            "title": "Mode"
+          },
+          "payment_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Payment Id"
           },
           "order_id": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
           }
-        }
-      },
-      "Challenge": {
+        },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "state",
-          "hypothetical"
+          "mode",
+          "payment_id"
         ],
-        "additionalProperties": false,
+        "title": "Check"
+      },
+      "Challenge": {
         "properties": {
           "state": {
             "type": "string",
@@ -1005,19 +1087,117 @@
               "complete",
               "unresolved",
               "too_large"
+            ],
+            "title": "State"
+          },
+          "hypothetical": {
+            "type": "boolean",
+            "title": "Hypothetical"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "witnesses": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Witness"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Witnesses"
+          },
+          "visitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "reduction_paise": {
-            "type": "integer",
-            "minimum": 0
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduction Paise"
           },
           "conditional": {
-            "type": "object"
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditional"
           },
-          "hypothetical": {
-            "type": "boolean"
+          "options": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
           }
-        }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "hypothetical"
+        ],
+        "title": "Challenge"
       },
       "Review": {
         "type": "object",
@@ -1325,6 +1505,203 @@
           "conflicts",
           "duplicate_preview"
         ]
+      },
+      "Round": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "unresolved",
+              "too_large"
+            ],
+            "title": "State"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "observed_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Observed Paise"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "city",
+          "seed",
+          "observed_paise",
+          "choices"
+        ],
+        "title": "Round"
+      },
+      "Receipt": {
+        "properties": {
+          "payment_id": {
+            "type": "string",
+            "title": "Payment Id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Amount Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_id",
+          "amount_paise"
+        ],
+        "title": "Receipt"
+      },
+      "Bounds": {
+        "properties": {
+          "min_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Min Paise"
+          },
+          "max_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Max Paise"
+          },
+          "scenario_count": {
+            "type": "string",
+            "title": "Scenario Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_paise",
+          "max_paise",
+          "scenario_count"
+        ],
+        "title": "Bounds"
+      },
+      "Comparison": {
+        "properties": {
+          "min_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Min Paise"
+          },
+          "max_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Max Paise"
+          },
+          "scenario_count": {
+            "type": "string",
+            "title": "Scenario Count"
+          },
+          "payment_id": {
+            "type": "string",
+            "title": "Payment Id"
+          },
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "remaining_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Remaining Paise"
+          },
+          "reduction_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Reduction Paise"
+          },
+          "guaranteed_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Guaranteed Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_paise",
+          "max_paise",
+          "scenario_count",
+          "payment_id",
+          "order_id",
+          "remaining_paise",
+          "reduction_paise",
+          "guaranteed_paise"
+        ],
+        "title": "Comparison"
+      },
+      "Witness": {
+        "properties": {
+          "links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Links"
+          },
+          "cities": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Cities"
+          },
+          "total_paise": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Total Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "links",
+          "cities",
+          "total_paise"
+        ],
+        "title": "Witness"
       }
     },
     "securitySchemes": {

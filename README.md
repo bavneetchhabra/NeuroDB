@@ -1,7 +1,7 @@
 # NeuroDB
 ## Can we trust this SQL answer, and can we return it faster?
 
-The portable miniature runs with the Python standard library. The dashboard runs three PostgreSQL reports. DataDNA explains missing links and retries. ProofDB shows which complete payment assignments are possible under explicit matching rules. Source rows stay unchanged.
+The portable miniature runs with the Python standard library. The dashboard runs three PostgreSQL reports. DataDNA explains missing links and retries. ProofDB shows which complete payment assignments are possible under explicit matching rules. The One Receipt Challenge asks which payment to check to narrow a city total as much as possible. Source rows stay unchanged.
 
 ### Run the dashboard and API
 
@@ -33,7 +33,16 @@ Setup generates private passwords once. Keep .env paired with the database volum
 | browser | `npm --prefix apps/web test` after demo |
 | down | `docker compose --profile checks down` |
 
-The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s03/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s04/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+
+### Demonstrate S04 in one minute
+
+1. Open [NeuroDB](http://127.0.0.1:8000/) and choose **Try the challenge**. The default Campus Store report shows ₹10,000 observed in Pune. You can also start from **City total → Challenge** on a report you have already run.
+2. Press Tab to reach **P2** and Enter to check it. Both eligible orders, O2 and O3, are in Pune. Knowing which order received ₹1,000 leaves the same ₹11,000–₹11,600 range. Compare the two worlds. P2 stays on O2 and the highlighted P3 link changes city.
+3. Choose **Replay**, then **P3**. The demo receipt says O4, so Pune totals ₹11,600 under the matching rules. Choose **What if P3 → O5?** to see the hypothetical ₹11,000 outcome. Either answer settles the city total even while P2 has two possible links.
+4. Choose **New blind case** for four shuffled payments. Each side gets one check against the same starting case. **Replay** repeats that case. **Use report case** returns to your pinned data. **Back to report** leaves the analysis without approving a change.
+
+The score measures how much uncertainty a receipt removes even under its least helpful feasible answer. The service compares these guarantees before using any receipt answer. It recommends a payment only when the guarantee is positive. A tie goes to the first payment ID in lexical order. Results are conditional on the matching rules and an accurate receipt.
 
 ### Demonstrate S02
 

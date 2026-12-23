@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { AxeBuilder } from '@axe-core/playwright'
 
-const dir = '../../artifacts/s03/'
+const dir = '../../artifacts/s04/'
 await mkdir(dir, { recursive: true })
 const url = 'http://127.0.0.1:8000'
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
@@ -152,7 +152,102 @@ try {
       assert(await p.getByRole('radio', { name: 'Sunset' }).isChecked())
       await p.keyboard.press('ArrowLeft')
     }
+    const reveals = []
+    p.on('request', (r) => {
+      if (r.url().includes('/challenge') && r.method() === 'POST') reveals.push(r.postDataJSON())
+    })
+    const start = p.waitForResponse((r) => r.url().endsWith('/challenge'))
     await click('.actions .ink')
+    const packet = await (await start).json()
+    assert.deepEqual(Object.keys(packet).sort(), [
+      'choices',
+      'city',
+      'observed_paise',
+      'reason',
+      'seed',
+      'state',
+    ])
+    assert(packet.choices.every((c) => Object.keys(c).sort().join() === 'amount_paise,payment_id'))
+    const tickets = el('.ticket')
+    const hidden = async () => {
+      await tickets.first().waitFor()
+      assert.equal(await tickets.count(), 2)
+      assert.doesNotMatch(await el('.game').innerText(), /O[2-5]|suggested|guarantee|11,600|11,000/i)
+      const looks = await tickets.evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const s = getComputedStyle(n)
+          return [n.clientWidth, n.clientHeight, s.background, s.boxShadow, s.color, s.fontWeight]
+        }),
+      )
+      assert.deepEqual(looks[0], looks[1])
+    }
+    await hidden()
+    assert.deepEqual(reveals, [])
+    await photo(p, 'challenge-' + width)
+    await audit(p)
+    await p.keyboard.press('Tab')
+    assert(await tickets.first().evaluate((n) => n.matches(':focus-visible')))
+    await p.keyboard.press('Enter')
+    await el('.comparisons').waitFor()
+    assert.deepEqual(reveals, [{ payment_id: 'P2', mode: 'demo' }])
+    const comparisons = el('.outcome')
+    assert.match(
+      await comparisons.first().innerText(),
+      /P2 → O2[\s\S]+₹11,000 – ₹11,600[\s\S]+Uncertainty left\s*₹600/,
+    )
+    assert.match(
+      await comparisons.last().innerText(),
+      /P3 → O4[\s\S]+₹11,600[\s\S]+Uncertainty left\s*₹0/,
+    )
+    assert.deepEqual(await el('.changed span:first-child').allTextContents(), ['P3 → O5', 'P3 → O4'])
+    assert.match(await el('.reason').innerText(), /O2 and O3 are both in Pune/)
+    await photo(p, 'comparison-' + width)
+    await audit(p)
+    await el('.witnesses').evaluate((n) => n.scrollIntoView({ block: 'center' }))
+    await photo(p, 'worlds-' + width)
+    await click('.game summary')
+    await p.getByText('For each receipt, take', { exact: false }).waitFor()
+    await click('.replay')
+    await hidden()
+    await p.keyboard.press('Tab')
+    await p.keyboard.press('Tab')
+    assert(await tickets.last().evaluate((n) => n.matches(':focus-visible')))
+    await p.keyboard.press('Space')
+    await el('.comparisons').waitFor()
+    assert.deepEqual(await el('.afterRange').allTextContents(), ['₹11,600', '₹11,600'])
+    await click('.alternates .pill')
+    await p.getByText('Hypothetical receipt', { exact: false }).waitFor()
+    assert.deepEqual(await el('.afterRange').allTextContents(), ['₹11,000', '₹11,000'])
+    await photo(p, 'hypothetical-' + width)
+    await click('.alternates .link')
+    await p.getByText('Demo receipt', { exact: false }).waitFor()
+    assert.deepEqual(await el('.afterRange').allTextContents(), ['₹11,600', '₹11,600'])
+    await click('.blind')
+    await tickets.nth(3).waitFor()
+    const blind = await tickets.allInnerTexts()
+    await photo(p, 'blind-' + width)
+    await tickets.first().click()
+    await el('.comparisons').waitFor()
+    const outcome = await el('.comparisons').innerText()
+    await click('.replay')
+    await tickets.nth(3).waitFor()
+    assert.deepEqual(await tickets.allInnerTexts(), blind)
+    await tickets.first().click()
+    await el('.comparisons').waitFor()
+    assert.equal(await el('.comparisons').innerText(), outcome)
+    await click('.blind')
+    await tickets.nth(3).waitFor()
+    assert.notDeepEqual(await tickets.allInnerTexts(), blind)
+    await tickets.last().click()
+    await el('.comparisons').waitFor()
+    await photo(p, 'blind-result-' + width)
+    await p.getByRole('button', { name: 'Use report case' }).click()
+    await hidden()
+    await click('.exitGame')
+    await result('₹10,000')
+    console.log('Challenge keyboard, replay, O4, O5 and two blind seeds passed', width)
+    await click('.brand')
+    await click('.actions .glass')
     await result('₹10,000')
     await result('₹1,600')
     await photo(p, 'workspace-' + width)
@@ -229,12 +324,22 @@ try {
       await el('form select').selectOption('Bengaluru')
       await click('form button')
       await result('₹800')
+      await click('.startGame')
+      await hidden()
+      await tickets.last().click()
+      await el('.comparisons').waitFor()
+      assert.deepEqual(await el('.afterRange').allTextContents(), ['₹400', '₹400'])
+      await click('.exitGame')
+      await result('₹800')
       const dates = el('input[type=date]')
       await dates.last().fill('2026-11-12')
       assert(await el('form button').isDisabled())
       await dates.first().fill('2026-11-11')
       await click('form button')
       await result('No linked payments for these filters.')
+      await click('.startGame')
+      await p.getByText('No ambiguous payments', { exact: false }).waitFor()
+      await click('.exitGame')
       await click('.analysisToggle button')
       await p.getByText('No captures in this interval.', { exact: false }).waitFor()
       await click('.analysisToggle button')
@@ -253,6 +358,7 @@ try {
     }
     await click('.brand')
     await click('.actions .glass')
+    await click('.views button:last-child')
     await el('pre').waitFor()
     await click('.brand')
     await click('.scroll')
@@ -283,7 +389,7 @@ try {
     const rows = await (await route.fetch()).json()
     return route.fulfill({ json: [...rows, { ...rows[0], id: crypto.randomUUID() }] })
   })
-  await p.locator('.actions .ink').click()
+  await p.locator('.actions .glass').click()
   await p.getByRole('alert').waitFor()
   await p.locator('.link').click()
   await p.getByText('No datasets yet.', { exact: false }).waitFor()
@@ -331,6 +437,35 @@ try {
   assert.equal(await p.locator('.estimate,.worlds').count(), 0)
   await p.locator('.analysisToggle button').click()
   await p.locator('.amount').waitFor()
+  // Challenge should recover from a failed reveal and close safely on unreadable evidence.
+  await p.route('**/challenge', (route) =>
+    route.request().method() === 'GET'
+      ? route.continue()
+      : route.fulfill({ status: 503, json: { message: 'Retry this check' } }),
+  )
+  await p.locator('.startGame').click()
+  await p.locator('.ticket').first().click()
+  await p.getByRole('alert').waitFor()
+  assert.equal(await p.locator('.comparisons').count(), 0)
+  await p.unroute('**/challenge')
+  await p.getByRole('button', { name: 'Retry' }).click()
+  await p.locator('.comparisons').waitFor()
+  await p.locator('.replay').click()
+  await p.locator('.ticket').first().waitFor()
+  await p.route('**/challenge', (route) =>
+    route.fulfill({ json: { state: 'unresolved', reason: 'unreadable_receipt', hypothetical: false } }),
+  )
+  await p.locator('.ticket').last().click()
+  await p.getByText('There is no readable receipt', { exact: false }).waitFor()
+  assert.equal(await p.locator('.comparisons,.witnesses').count(), 0)
+  await p.unroute('**/challenge')
+  await p.locator('.replay').click()
+  await p.locator('.ticket').first().waitFor()
+  await p.evaluate(() => (document.documentElement.dataset.theme = 'Midnight'))
+  await photo(p, 'challenge-dark')
+  await p.locator('.ticket').first().click()
+  await p.locator('.comparisons').waitFor()
+  await audit(p)
   assert.deepEqual(errors, [])
   console.log('Browser checks passed')
 } finally {

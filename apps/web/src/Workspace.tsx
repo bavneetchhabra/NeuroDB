@@ -1,3 +1,4 @@
+import { Challenge } from './Challenge'
 import { api, money } from './client'
 import { Analysis } from './Analysis'
 import { useEffect, useRef, useState } from 'react'
@@ -26,6 +27,8 @@ type Props = {
   select: (t: Template) => void
   sql: boolean
   preview: (s: boolean) => void
+  playing: boolean
+  play: (s: boolean) => void
   active: boolean
   activate: (s: boolean) => void
 }
@@ -102,7 +105,9 @@ function Report({
   template,
   sql,
   preview,
-}: { dataset: Dataset } & Pick<Props, 'template' | 'sql' | 'preview'>) {
+  playing,
+  play,
+}: { dataset: Dataset } & Pick<Props, 'template' | 'sql' | 'preview' | 'playing' | 'play'>) {
   const [catalog, setCatalog] = useState<Catalog>()
   const [city, setCity] = useState('')
   const [merchant, setMerchant] = useState('')
@@ -180,6 +185,24 @@ function Report({
       <p role="status">Loading report filters…</p>
     )
 
+  if (playing) {
+    if (run?.request.template === 'Q1')
+      return <Challenge key={run.id} run={run} exit={() => play(false)} />
+    if (pending) return <p role="status">Opening the city report…</p>
+    return (
+      <>
+        {error ? <p role="alert">{error}</p> : <p>Run a city report to try the challenge.</p>}
+        {valid && supported && (
+          <button className="link" onClick={() => void analyze()}>
+            {error ? 'Retry' : 'Run city report'}
+          </button>
+        )}{' '}
+        <button className="link" onClick={() => play(false)}>
+          Back to report
+        </button>
+      </>
+    )
+  }
   return (
     <>
       <form
@@ -243,6 +266,17 @@ function Report({
         <button aria-pressed={!sql} onClick={() => preview(false)}>
           Results
         </button>
+        {one && run?.request.template === 'Q1' && (
+          <button
+            className="startGame"
+            onClick={() => {
+              preview(false)
+              play(true)
+            }}
+          >
+            Challenge
+          </button>
+        )}
         <button aria-pressed={sql} onClick={() => preview(true)}>
           SQL preview
         </button>
@@ -278,7 +312,7 @@ function Report({
   )
 }
 
-export function Workspace({ template, select, sql, preview, active, activate }: Props) {
+export function Workspace({ template, select, sql, preview, active, activate, playing, play }: Props) {
   const [datasets, list] = useState<Dataset[]>()
   const [id, choose] = useState(''),
     [error, fail] = useState('')
@@ -329,8 +363,9 @@ export function Workspace({ template, select, sql, preview, active, activate }: 
           {reports.map((r) => (
             <button
               key={r.id}
-              aria-pressed={template === r.id}
+              aria-pressed={!playing && template === r.id}
               onClick={() => {
+                play(false)
                 select(r.id)
                 preview(false)
               }}
@@ -338,12 +373,24 @@ export function Workspace({ template, select, sql, preview, active, activate }: 
               <small>{r.id}</small> {r.title}
             </button>
           ))}
+          <button
+            aria-pressed={playing}
+            onClick={() => {
+              select('Q1')
+              preview(false)
+              play(true)
+            }}
+          >
+            <small aria-hidden="true">◇</small> Challenge
+          </button>
           <label className="mobile">
             Report
             <select
-              value={template}
+              value={playing ? 'challenge' : template}
               onChange={(e) => {
-                select(e.target.value as Template)
+                const challenge = e.target.value === 'challenge'
+                play(challenge)
+                select(challenge ? 'Q1' : (e.target.value as Template))
                 preview(false)
               }}
             >
@@ -352,12 +399,17 @@ export function Workspace({ template, select, sql, preview, active, activate }: 
                   {r.id} · {r.title}
                 </option>
               ))}
+              <option value="challenge">One Receipt Challenge</option>
             </select>
           </label>
         </aside>
         <article>
-          <div className="micro">Reports / {template}</div>
-          <h2>{reports.find((r) => r.id === template)!.title}</h2>
+          {!playing && (
+            <>
+              <div className="micro">Reports / {template}</div>
+              <h2>{reports.find((r) => r.id === template)!.title}</h2>
+            </>
+          )}
           {error ? (
             <p role="alert">
               {error}{' '}
@@ -377,17 +429,19 @@ export function Workspace({ template, select, sql, preview, active, activate }: 
             </p>
           ) : (
             <>
-              <label className="fixture">
-                Dataset
-                <select value={id} onChange={(e) => choose(e.target.value)}>
-                  {datasets.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name.split(' • ')[0]} · v{d.version_no} · {d.id.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Report key={dataset.id} {...{ dataset, template, sql, preview }} />
+              {!playing && (
+                <label className="fixture">
+                  Dataset
+                  <select value={id} onChange={(e) => choose(e.target.value)}>
+                    {datasets.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name.split(' • ')[0]} · v{d.version_no} · {d.id.slice(0, 8)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <Report key={dataset.id} {...{ dataset, template, sql, preview, playing, play }} />
             </>
           )}
         </article>
