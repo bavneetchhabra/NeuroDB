@@ -1,3 +1,5 @@
+import { api, money } from './client'
+import { Analysis } from './Analysis'
 import { useEffect, useRef, useState } from 'react'
 
 export const reports = [
@@ -11,7 +13,7 @@ type Catalog = { cities: string[]; merchants: string[]; sql: Record<Template, st
 type Total = { total_paise: number }
 type Group = Total & { city: string; captures: number }
 type Payment = { city: string; payment_id: string; amount_paise: number; captured_at: string }
-type Run = {
+export type Run = {
   id: string
   request: { template: Template; city?: string; merchant?: string; version_no: number }
   observed_rows: Array<Total | Group | Payment>
@@ -26,32 +28,6 @@ type Props = {
   preview: (s: boolean) => void
   active: boolean
   activate: (s: boolean) => void
-}
-
-const rupees = new Intl.NumberFormat('en-IN')
-function money(paise: number) {
-  const remainder = paise % 100
-  return (
-    '₹' +
-    rupees.format(Math.floor(paise / 100)) +
-    (remainder ? '.' + String(remainder).padStart(2, '0') : '')
-  )
-}
-
-async function api<T>(path: string, signal: AbortSignal, body?: object): Promise<T> {
-  const response = await fetch('/api/v1/' + path, {
-    signal,
-    ...(body && {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
-  })
-  if (!response.ok) {
-    const error = await response.json().catch(() => null)
-    throw new Error(error?.message || 'The database is unavailable.')
-  }
-  return response.json()
 }
 
 function Results({ run }: { run: Run }) {
@@ -290,7 +266,9 @@ function Report({
               </button>
             </p>
           ) : run && run.request.template === template ? (
-            <Results run={run} />
+            <Analysis run={run} key={run.id}>
+              <Results run={run} />
+            </Analysis>
           ) : (
             valid && supported && <p>Run the report to see results for these filters.</p>
           )}

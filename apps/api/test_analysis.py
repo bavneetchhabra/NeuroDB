@@ -1,0 +1,112 @@
+"""Compare real PostgreSQL results to the independent miniature's frozen output."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from uuid import uuid4
+
+from sqlalchemy import text
+
+
+def check_analysis(test, client, reader, key, other):
+    golden = json.loads(Path("/contracts/golden.json").read_text())
+    base = dict(
+        dataset_id=str(key),
+        version_no=0,
+        template="Q1",
+        city="Pune",
+        start_utc="2026-11-12T00:00:00Z",
+        end_utc="2026-11-13T00:00:00Z",
+    )
+
+    def create(**opts):
+        body = {k: v for k, v in {**base, **opts}.items() if v is not None}
+        response = client.post("/api/v1/runs", json=body)
+        test.assertEqual(response.status_code, 201)
+        return "/api/v1/runs/" + response.json()["id"]
+
+    path = create()
+    url = path + "/scenarios"
+    test.assertEqual(client.get(url).status_code, 409)
+    test.assertEqual(
+        client.get("/api/v1/runs/" + str(uuid4()) + "/findings").status_code, 404
+    )
+    with ThreadPoolExecutor(2) as pool:
+        a, b = list(pool.map(lambda _: client.post(url).json(), range(2)))
+    test.assertEqual(a, b)
+    test.assertEqual(client.get(url).json(), a)
+    test.assertEqual(a["state"], "complete")
+    test.assertEqual(
+        a["coverage"],
+        dict(
+            captures=5,
+            joined=3,
+            raw_paise=golden["observed_captures"],
+            preview_paise=golden["preview_captures"],
+        ),
+    )
+    test.assertEqual(a["duplicate_preview"], golden["duplicate_preview"])
+    test.assertEqual(a["conditional"]["ranges"], golden["conditional_ranges"])
+    test.assertEqual(a["conditional"]["scenario_count"], "4")
+    test.assertEqual(len(a["components"]), 2)
+    test.assertEqual(
+        a["scenarios"], [dict(s, total_paise=1200000) for s in golden["scenarios"]]
+    )
+    test.assertEqual(
+        client.get(url + "?offset=1&limit=2").json()["scenarios"], a["scenarios"][1:3]
+    )
+    test.assertEqual(client.get(url + "?limit=101").status_code, 422)
+    test.assertEqual(client.get(path).json()["conditional"], a["conditional"])
+    findings = client.get(path + "/findings").json()
+    test.assertEqual(
+        [(f["payment_id"], f["kind"]) for f in findings],
+        [("P2", "missing_link"), ("P3", "missing_link"), ("P5", "exact_retry")],
+    )
+    test.assertEqual(findings[-1]["evidence"]["retained_id"], "P4")
+    test.assertEqual(
+        {
+            f["payment_id"]: [c["order_id"] for c in f["candidates"]]
+            for f in findings
+            if f["candidates"]
+        },
+        golden["choices"],
+    )
+    test.assertEqual(
+        client.get(path + "/findings?limit=1&offset=1").json(), findings[1:2]
+    )
+    for c in findings[1]["candidates"]:
+        test.assertEqual(len(c["reasons"]), 4)
+    cities = client.post(create(template="Q2", city=None) + "/scenarios").json()
+    test.assertEqual(cities["conditional"]["ranges"], golden["conditional_ranges"])
+    ledger = client.post(
+        create(template="Q3", city=None, merchant="M1") + "/scenarios"
+    ).json()
+    test.assertEqual(
+        [x["payment_id"] for x in ledger["conditional"]["ledger"] if not x["definite"]],
+        ["P3"],
+    )
+    empty = client.post(create(end_utc="2026-11-12T01:00:00Z") + "/scenarios").json()
+    test.assertEqual(empty["coverage"]["captures"], 0)
+    test.assertEqual(empty["conditional"]["max_paise"], 0)
+    # The other dataset contains broken links and a huge payment from another merchant.
+    broken = client.post(
+        create(dataset_id=str(other), end_utc="2026-11-12T11:00:00Z") + "/scenarios"
+    ).json()
+    test.assertEqual(broken["state"], "unresolved")
+    test.assertNotIn("conditional", broken)
+    test.assertEqual(broken["scenarios"], [])
+    with reader.connect() as db:
+        test.assertEqual(
+            db.scalar(
+                text("SELECT count(*) FROM capture WHERE dataset_id=:id"), dict(id=key)
+            ),
+            5,
+        )
+        test.assertEqual(
+            db.scalar(
+                text("SELECT count(*) FROM resolution WHERE dataset_id=:id"),
+                dict(id=key),
+            ),
+            0,
+        )
+    print("T08: PostgreSQL agrees with starter. Four mappings, each 1200000 paise.")

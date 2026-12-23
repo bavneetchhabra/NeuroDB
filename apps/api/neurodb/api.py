@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from neurodb.db import database
+from neurodb.analysis import routes, saved
 from neurodb.reports import Catalog, NewRun, ReportError, Run, catalog, execute
 
 app = FastAPI(title="NeuroDB")
@@ -38,7 +39,7 @@ def unavailable(request, exc):
 def health() -> Health:
     with engine.connect() as db:
         revision = db.scalar(text("SELECT version_num FROM alembic_version"))
-        if revision != "0002":
+        if revision != "0003":
             raise SQLAlchemyError("Unexpected schema")
         return Health(ready=True, migration=revision)
 
@@ -83,10 +84,8 @@ def create_run(request: NewRun) -> Run:
 @app.get("/api/v1/runs/{run_id}", operation_id="getRun", response_model_exclude_none=True)
 def get_run(run_id: UUID) -> Run:
     with engine.connect() as db:
-        result = db.scalar(text("SELECT result FROM report_run WHERE id=:id"), {"id": run_id})
-        if result is None:
-            raise ReportError("Report run not found.", 404, "not_found")
-        return Run.model_validate(result)
+        return saved(db, run_id, required=False)[0]
 
 
+app.include_router(routes(engine))
 app.mount("/", StaticFiles(directory="/web", html=True), name="dashboard")

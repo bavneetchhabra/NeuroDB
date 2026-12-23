@@ -1,7 +1,7 @@
 # NeuroDB
 ## Can we trust this SQL answer, and can we return it faster?
 
-The portable miniature runs with the Python standard library. The S02 dashboard runs three observed reports against PostgreSQL. It shows linked payments and omissions separately. Model training, alternative reconstructions and approvals come later.
+The portable miniature runs with the Python standard library. The dashboard runs three PostgreSQL reports. DataDNA explains missing links and retries. ProofDB shows which complete payment assignments are possible under explicit matching rules. Source rows stay unchanged.
 
 ### Run the dashboard and API
 
@@ -33,14 +33,25 @@ Setup generates private passwords once. Keep .env paired with the database volum
 | browser | `npm --prefix apps/web test` after demo |
 | down | `docker compose --profile checks down` |
 
-The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s02/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s03/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
 
 ### Demonstrate S02
 
 1. Drag the lens over **trust**. Focus the lens and use arrow keys to move, Shift to move farther and Home or Enter to reset. Use the palette to switch themes and reload to check persistence. The SVG backdrop distortion targets Chrome. Other browsers may use the lightweight frosted lens.
 2. Click **Open report**. For Campus Store, keep 12 November 2026 through midnight on 13 November UTC. The end is excluded. Pune shows ₹10,000. The two unlinked payments worth ₹1,600 could belong to different cities, so adding that amount to Pune would be unjustified.
-3. Choose **By city**. Bengaluru shows ₹800 from two linked captures. Choose **Merchant ledger** to see three linked payments, including both repeated ₹400 entries. The observed join preserves both. S03 will investigate duplicates.
+3. Choose **By city**. Bengaluru shows ₹800 from two linked captures. Choose **Merchant ledger** to see three linked payments, including both repeated ₹400 entries. The observed join preserves both. Select Analyze payments to inspect the retry evidence.
 4. Use **SQL preview** to inspect the exact fixed query. Switch to **Results** and follow the run ID for saved JSON. An initial report loads when you enter the workspace or switch templates. After editing filters, press **Run report**. The server pins each run to its dataset and version. Commands never accept arbitrary SQL.
+
+### Demonstrate S03 in one minute
+
+1. Choose **City total → Pune → Analyze payments** on the November teaching case. The observed join included three of five payments before the city filter. Captures total ₹12,400. Matching the repeated provider record once leaves ₹12,000.
+2. Expand **Source evidence**. P2 could pay either of two Pune orders. P3 could pay a Pune or Bengaluru order. P5 repeats P4 exactly. The original five captures stay intact.
+3. Choose **ProofDB · Scenarios**. Compare the four mappings. Each sums to ₹12,000. Pune can be ₹11,000 or ₹11,600. Those are the only Pune values here. Click **Back to observed** to return to ₹10,000.
+4. Try **By city** or **Merchant ledger** and analyze again. City ranges belong to specific mappings. Adding both city maxima would count the same money twice.
+
+The solver pins existing links, builds a graph of payments competing for orders and searches each connected group, trying the fewest options first. The server stores the complete set of local matches and constructs global pages on demand. A search with over 20 ambiguous payments or over 256 combinations in one component stops without publishing bounds. Set `ANALYSIS_SECONDS` to a positive number up to 2 in the local .env to shorten the budget. Recreate the API with `make up` and use a new report. A timeout, conflict or infeasible case requires investigation.
+
+See [the run API](docs/04-interfaces.md) and [analysis schema](contracts/analysis.sql). For an existing checkout run `make setup && make demo` after pulling, then `docker compose restart api` if an old API process is still running. Run `make test` for the independent oracle and disposable PostgreSQL tests, and `make browser` for Chrome.
 
 ### Independent teaching example
 

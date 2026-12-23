@@ -1,0 +1,257 @@
+.analysisToggle,
+.switcher,
+.issue,
+.bound,
+.coverage,
+.branches li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.analysisToggle {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.analysisToggle button,
+.switcher button {
+  padding: 9px 15px;
+  border-radius: 30px;
+  font-weight: 650;
+}
+.analysisToggle button {
+  box-shadow:
+    inset 0 1px var(--rim),
+    0 3px 12px #2222;
+  background: var(--field);
+}
+.analysisToggle small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.proof {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.proof h3 {
+  font-size: clamp(26px, 3vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  margin: 6px 0;
+}
+.proof h4 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  margin: 18px 0 0;
+}
+.proof p,
+.proof li,
+.proof summary {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.proof p,
+.proof small,
+.coverage span {
+  color: var(--muted);
+}
+.proof summary {
+  cursor: pointer;
+  font-weight: 650;
+  width: fit-content;
+}
+.proof details[open] {
+  padding-bottom: 8px;
+}
+.estimate {
+  margin: 20px 0 12px;
+}
+.bound,
+.issue {
+  justify-content: space-between;
+}
+.bound {
+  padding: 8px 0;
+}
+.coverage {
+  justify-content: space-between;
+  margin: 18px 0 10px;
+  border-block: 1px solid var(--line);
+  padding: 15px 0;
+  gap: 12px;
+}
+.coverage span {
+  font-size: 13px;
+}
+.coverage b {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.switcher {
+  gap: 4px;
+  font-size: 14px;
+}
+.switcher [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.finding {
+  border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+}
+.finding:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+.issue span {
+  flex: 1;
+  min-width: 90px;
+}
+.branches {
+  margin: 12px 0 12px 8px;
+  padding: 0;
+  list-style: none;
+}
+.branches li {
+  position: relative;
+  margin: 0;
+  padding: 6px 0 6px 26px;
+}
+.branches li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 50%;
+  border-left: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  border-bottom-left-radius: 8px;
+  width: 16px;
+}
+.branches li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-left: 2px solid var(--accent);
+}
+.branches small {
+  margin-left: auto;
+  font-size: 13px;
+}
+.worlds {
+  font-size: 14px;
+}
+.worlds span {
+  display: block;
+}
+.worlds th[scope='row'] {
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 900px) {
+  .analysisToggle small {
+    display: none;
+  }
+  .switcher button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .branches li {
+    gap: 3px 8px;
+  }
+  .branches small {
+    width: 100%;
+  }
+  .coverage span {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .coverage b {
+    font-size: 16px;
+  }
+  .worlds,
+  .worlds tbody {
+    display: block;
+  }
+  .worlds thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .worlds tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 8px;
+    margin-bottom: 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .worlds th[scope='row'] {
+    border: 0;
+    padding: 0;
+    text-align: left;
+  }
+  .worlds th[scope='row']::before {
+    content: 'Case ';
+  }
+  .worlds td {
+    border: 0;
+    white-space: normal;
+    padding: 0;
+  }
+  .worlds td:before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .worlds td:last-child {
+    text-align: left;
+  }
+  .worlds td:first-of-type {
+    grid-column: 1/-1;
+  }
+  .worlds span {
+    display: inline-block;
+    margin-right: 14px;
+  }
+}
+.proof h3,
+.proof b,
+.issue strong,
+.worlds td {
+  font-variant-numeric: normal;
+}
+.proof h3 {
+  letter-spacing: -0.035em;
+}
+.proof {
+  scroll-margin-top: 56px;
+}
+.proof .tableBox {
+  margin-bottom: 0;
+}
+.worlds tbody tr:hover {
+  background: var(--fill);
+}
+@media (min-width: 741px) {
+  .window:has(.analysisToggle) aside {
+    position: sticky;
+    top: 98px;
+    align-self: start;
+  }
+  .window:has(.analysisToggle) article {
+    border-left: 1px solid var(--rim);
+  }
+  .window:has(.analysisToggle) aside {
+    border: none;
+  }
+}

@@ -13,7 +13,8 @@ class ContractTests(unittest.TestCase):
 
     def test_api_refs(self):
         doc=json.loads((ROOT/"openapi.json").read_text())
-        self.assertEqual(len(doc["paths"]),13)
+        self.assertEqual(len(doc["paths"]),14)
+        self.assertEqual(set(doc["paths"]["/runs/{run_id}/scenarios"]), {"get","post"})
         def visit(x):
             if isinstance(x,list):
                 for v in x: visit(v)

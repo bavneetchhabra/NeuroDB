@@ -54,7 +54,8 @@ class Run(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: UUID
     request: NewRun
-    state: Literal["observed_only"]
+    state: Literal["observed_only","complete","unresolved","too_large"]
+    conditional: dict | None = None
     observed_rows: list[dict[str, int | str]]
     omitted_count: SafeInt
     omitted_paise: SafeInt

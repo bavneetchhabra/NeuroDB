@@ -2,14 +2,14 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S03. S01 and S02 passed local checks.
+**Next target** S04. S01 through S03 passed local checks.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
 | S00 | Reference example | Ready | Python 3.12, unittest discovery. Recheck on your machine. |
 | S01 | PostgreSQL and seed | Verified locally | See 2026-12-22 verification below |
 | S02 | Reports and initial UI | Verified locally | See S02 notes and artifacts/s02/ |
-| S03 | Integrity and alternatives | Planned | exact fixture parity |
+| S03 | Integrity and alternatives | Verified locally | T06–T10, T28–T29, starter parity and Chrome |
 | S04 | One Receipt Challenge | Planned | paired worlds and score |
 | S05 | Review and branches | Planned | rollback and race tests |
 | S06 | QueryMind | Planned | paired measurements and equality |
@@ -17,6 +17,13 @@
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
 | S09 | Evidence report | Planned | experiment bundle |
 | S10 | Release | Planned | independent setup rehearsal |
+
+## Instructions for resuming development
+Resume at the next unverified gate and follow the S01–S10 sequence in docs/06-milestones.md. Continue through S10 without pausing for routine milestone approval unless genuinely blocked.
+
+- At each milestone, run the relevant tests, verify frontend and backend integration, fix failures and incomplete features, then rerun the checks. Update this file with verified results, limitations and the next action before moving on. If interrupted, preserve work in progress and record the exact restart point.
+- Preserve the Liquid Glass design and browser checks in docs/09-ui.md throughout. Implement every planned feature, including training and evaluating genuine ML and deep learning models. Keep measured results and limitations visible.
+- After S10, audit the application end to end. Exercise every feature, button, API, database operation and model. Fix issues, retest and document coverage. Deliver an interview-ready working project with complete source, documentation, installation instructions and a demonstration guide.
 
 ## Design requirement
 Use docs/09-ui.md for all UI milestones starting with S02. Record which screenshot sizes, theme and lens interactions you actually checked.
@@ -46,3 +53,12 @@ Append date, milestone, change summary, commands and outcomes, blockers, decisio
 - Used Chrome to inspect the live 21st.app reference including drag, scroll and all six palettes. Compared reference-{width}.jpg and reference-{width}-preview.jpg with hero-{width}.jpg and workspace-{width}.jpg in artifacts/s02 at 1440×900, 768×1024 and 390×844. Preserved the floating capsule, two-line display headline, geometric background and translucent rail. On smaller screens the lens starts above the headline to avoid blocking controls. The palette moves below the workspace, the mobile rail becomes a native selector and the ledger stacks amount and timestamp to avoid clipping. See payments-390.jpg.
 - Tested Chrome mouse, emulated touch, keyboard movement/reset, focus, reduced motion, animation, forced frosted fallback, all six swatches and reload, navigation, SQL, empty results, retries and unsupported datasets. Playwright used simulated API failures and dataset options for exceptional states. Real results came from PostgreSQL. Pixel checks detected displaced glyphs at all sizes and no changes in the sampled outside strip. The lowest sampled desktop intro body contrast was 7.55 to 1. Automated axe checks passed on the default workspace. Other browsers, physical devices and screen readers remain unverified.
 - Interview demo at http://127.0.0.1:8000/ — drag the lens, open City total, compare Pune ₹10,000 with two omissions worth ₹1,600, then show Bengaluru ₹800 under By city. Inspect both ₹400 captures in the merchant ledger and the bound SQL. These are observed results. S03 adds DataDNA detection and ProofDB alternatives.
+
+
+### 2026-12-23 · S03
+- Added DataDNA in apps/api/neurodb/quality.py and ProofDB in proof.py. analysis.py exposes immutable findings and paged scenarios through the existing run service. Added migration 0003, contracts/analysis.sql, API models, documentation and configurable deadline. No starter, source snapshot, query or golden file changes.
+- The solver follows shared targets and references beyond the report interval. It reserves fixed links before matching, includes all local candidates and marks global feasibility separately. Conflicting references, plausible swaps and unsupported partial payments are left for review. Components use smallest-list-first search with an occupied-order set. Pages use mixed-radix indexing so global counts can exceed JavaScript safe integers without losing matches. The two-second budget is cooperative. Large database loads and persistence can take longer.
+- Added apps/web/src/Analysis.tsx, analysis.css and client.ts, updated Workspace, checks and existing run UI. Inspected evidence and mappings in Chrome at 1440×900, 768×1024 and 390×844. Kept the S02 reference design, made the desktop rail sticky for long evidence and stacked mobile scenario rows. Verified six themes, lens, keyboard, simulated touch, reduced motion, fallback, empty analysis, retry, over-limit UI and axe checks. Other browsers and physical devices remain unverified.
+- Verified make test (29 portable tests, including 100 randomized comparisons and a factored 8^20 case, and real PostgreSQL integration), make web, make demo, make browser and Ruff on new modules. T06–T10 and T28–T29 passed. Applied migration 0003 to existing demo and empty testdb. Repeated concurrent analysis returns one saved case. Local logs and screenshots are in artifacts/s03/. Hosted CI was not observed.
+- Compared the live API with starter.demo.analyze on run 4ba6b59f-e60e-4a46-ae6a-c312bf15be7f. The observed figures, candidates, retry, capture sums, bounds and all four mappings matched. Demonstrate City total → Analyze payments → ProofDB · Scenarios. The ₹1,000 payment stays in Pune, while the ₹600 payment crosses cities. Each scenario totals ₹12,000. These are possibilities under the rules. No approvals were made.
+- Next is S04, the One Receipt Challenge.

@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { AxeBuilder } from '@axe-core/playwright'
 
-const dir = '../../artifacts/s02/'
+const dir = '../../artifacts/s03/'
 await mkdir(dir, { recursive: true })
 const url = 'http://127.0.0.1:8000'
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
@@ -161,6 +161,33 @@ try {
         (await el('.window').boundingBox()).y + (await el('.window').boundingBox()).height,
     )
     await audit(p)
+    await el('.analysisToggle button').focus()
+    await p.keyboard.press('Enter')
+    await el('.proof h3').waitFor()
+    assert.equal(await el('.proof h3').innerText(), '₹11,000 – ₹11,600')
+    assert.equal(await el('.finding').count(), 3)
+    assert.equal(await el('.branches li').count(), 4)
+    await el('.proof').evaluate((n) => n.scrollIntoView())
+    await photo(p, 'evidence-' + width)
+    await el('.finding summary').nth(1).click()
+    await el('.finding')
+      .nth(1)
+      .evaluate((n) => n.scrollIntoView({ block: 'center' }))
+    await photo(p, 'choices-' + width)
+    await el('.finding summary').nth(1).click()
+    await el('.proof summary').first().click()
+    await p.getByText('P2 · 2 of 2 combinations feasible').waitFor()
+    await el('.proof summary').first().click()
+    await click('.switcher button:last-child')
+    assert.equal(await el('.worlds tbody tr').count(), 4)
+    assert.deepEqual(await el('.worlds tbody td:last-child').allTextContents(), Array(4).fill('₹12,000'))
+    await el('.worlds').evaluate((n) => n.scrollIntoView({ block: 'center' }))
+    await photo(p, 'mappings-' + width)
+    assert(await el('.worlds').evaluate((n) => n.scrollWidth <= n.clientWidth))
+    await audit(p)
+    await click('.switcher button:first-child')
+    await click('.analysisToggle button')
+    await result('₹10,000')
     await click('.views button:last-child')
     assert.match(await el('pre').innerText(), /city=:city/)
     assert.equal(await el('pre').evaluate((n) => n.isContentEditable), false)
@@ -175,9 +202,19 @@ try {
     await select(2)
     await result('₹800')
     await photo(p, 'cities-' + width)
+    await click('.analysisToggle button')
+    await p.getByText('₹400 – ₹1,000').waitFor()
+    await el('.proof').evaluate((n) => n.scrollIntoView())
+    await photo(p, 'cities-proof-' + width)
+    await click('.analysisToggle button')
     await select(3)
     await result('P5')
     await photo(p, 'ledger-' + width)
+    await click('.analysisToggle button')
+    await p.getByText('Possible · Bengaluru or Pune').waitFor()
+    await el('.proof').evaluate((n) => n.scrollIntoView())
+    await photo(p, 'ledger-proof-' + width)
+    await click('.analysisToggle button')
     assert(await el('.tableBox').evaluate((n) => n.scrollWidth <= n.clientWidth))
     if (width === 390) {
       await el('.results').scrollIntoViewIfNeeded()
@@ -198,6 +235,9 @@ try {
       await dates.first().fill('2026-11-11')
       await click('form button')
       await result('No linked payments for these filters.')
+      await click('.analysisToggle button')
+      await p.getByText('No captures in this interval.', { exact: false }).waitFor()
+      await click('.analysisToggle button')
       await dates.first().fill('2026-11-12')
       await dates.last().fill('2026-11-13')
       await click('nav button:nth-child(2)')
@@ -268,6 +308,29 @@ try {
   await p.unroute('**/runs')
   await p.locator('.link').click()
   await p.locator('.results').waitFor()
+  await p.route('**/scenarios?*', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Try again' } }),
+  )
+  await p.locator('.analysisToggle button').click()
+  await p.getByRole('alert').waitFor()
+  await p.unroute('**/scenarios?*')
+  await p.route('**/scenarios?*', async (route) => {
+    const { conditional, ...rest } = await (await route.fetch()).json()
+    await route.fulfill({
+      json: {
+        ...rest,
+        state: 'too_large',
+        conditional: undefined,
+        conflicts: ['combination_limit'],
+        scenarios: [],
+      },
+    })
+  })
+  await p.locator('.link').click()
+  await p.getByText('Search limit reached').waitFor()
+  assert.equal(await p.locator('.estimate,.worlds').count(), 0)
+  await p.locator('.analysisToggle button').click()
+  await p.locator('.amount').waitFor()
   assert.deepEqual(errors, [])
   console.log('Browser checks passed')
 } finally {

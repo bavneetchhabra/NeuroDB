@@ -9,7 +9,9 @@ The proposed OpenAPI 3.1 document in contracts/openapi.json defines the target, 
 | GET /runs?dataset_id=… | Selectable cities and merchants from this dataset and read-only SQL by template | S02 |
 | POST /runs | Select Q1, Q2 or Q3, dataset and version | S02 |
 | GET /runs/{run_id} | Observed result, diagnostics, conditional answer and model flags | S02–S04 |
-| GET /runs/{run_id}/findings | Evidence, candidate IDs, impact and score origin | S03 |
+| POST /runs/{run_id}/scenarios | Analyze a pinned report once and return the first requested page | S03 |
+| GET /runs/{run_id}/scenarios | Page through complete mappings or inspect the reason for an incomplete search | S03 |
+| GET /runs/{run_id}/findings | Payment evidence, reason codes and every eligible order | S03 |
 | POST /runs/{run_id}/challenge | Preview one supplied receipt or reveal one synthetic demo receipt | S04 |
 | POST /runs/{run_id}/review | Append an authorized decision on a current finding | S05 |
 | GET /datasets/{dataset_id}/history | Versions and review history | S05 |
@@ -24,6 +26,13 @@ For Q1 require city. Q2 takes no city or merchant. Q3 requires merchant. Reject 
 
 ### S02 report scope
 The report catalog lists cities by earliest order and merchants by name. The browser selects the first available value and the teaching interval. Only a POST creates a run. A GET by run UUID returns its saved result. The observed join, omission counts and run insert share a repeatable-read transaction. Q1 and Q2 count missing or broken order links across cities in the interval. Q3 also restricts omissions by merchant. Excluded captures are outside both counts. Q1 returns a zero aggregate when empty. No duplicate removal or inference takes place in S02. Unsupported numeric results return 422.
+
+### S03 evidence and scenarios
+POST scenarios takes no input data. It reads the attached version, saves a single analysis and returns the same analysis on retries. Repeat with a new run after changing limits. Before analysis, the run is observed_only and both analysis GETs return 409. Unknown run IDs return 404. After analysis, GET run combines the immutable observed result with its analysis state and conditional summary. The original report_run, raw captures, orders and version remain unchanged.
+
+Findings and scenarios accept limit (default 50, maximum 100) and zero-based offset. Candidate lists within a finding are complete. Each option includes its city, delay in seconds and checks passed. Only after complete search does feasible say whether it appears in any complete assignment. Missing links outside the requested city remain eligible. A payment outside the time interval can constrain a competing order, but only captures inside the report scope contribute to totals.
+
+The response includes coverage before city filtering, retry IDs, connected group sizes and counts. A complete conditional summary supplies a decimal-string scenario_count, assumptions, paired city ranges in paise, Q1 witnesses or Q3 ledger possibilities. Scenario links show missing assignments only. Totals include fixed links exactly once. If the state is unresolved or too_large, scenarios is empty and conditional is absent. See conflicts and findings for the reason. Conflicting references, unrecognized orders, mismatches, swaps and reused assignments require review. The two-second cooperative computation budget includes time spent reading the case. It is separate from HTTP transit and evidence storage time.
 
 ### Response semantics
 - observed_rows contain the actual fixed query results. Q1 has total_paise. Q2 has city, captures, total_paise. Q3 has payment_id, captured_at, city, amount_paise. For approved versions show the version's true join under a version badge. Missing links remain visible.
