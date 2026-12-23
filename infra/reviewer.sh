@@ -5,5 +5,9 @@ psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "$POSTG
 \getenv review REVIEW_PASSWORD
 SELECT format('CREATE ROLE neuro_review LOGIN PASSWORD %L', :'review')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='neuro_review') \gexec
-GRANT USAGE ON SCHEMA public TO neuro_review;
+\getenv worker WORKER_PASSWORD
+SELECT format('CREATE ROLE neuro_worker LOGIN PASSWORD %L', :'worker')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='neuro_worker') \gexec
+GRANT USAGE ON SCHEMA public TO neuro_review,neuro_worker;
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO neuro_worker;
 SQL

@@ -26,7 +26,7 @@ class Foundation(unittest.TestCase):
 
         command.upgrade(Config("alembic.ini"), "head")
         self.assertEqual(client.get("/api/v1/health").json(),
-                         {"ready": True, "migration": "0004"})
+                         {"ready": True, "migration": "0005"})
         path = "/api/v1/datasets"
         self.assertEqual(client.get(path).json(), [])
         writer = database("seed")

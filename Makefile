@@ -6,7 +6,7 @@ setup:
 	npm --prefix apps/web ci
 	$(MAKE) web
 up:
-	docker compose up -d db api
+	docker compose up -d db api worker
 down:
 	docker compose --profile checks down
 migrate:
@@ -19,7 +19,7 @@ reset:
 	docker compose run --rm seed python -m neurodb.seed --fresh
 test:
 	python3 -m unittest discover -s tests -v
-	docker compose up -d --force-recreate --wait testdb
+	docker compose up -d --force-recreate --wait testdb testlab
 	docker compose run --rm checks
 demo: up
 	$(MAKE) migrate
@@ -33,3 +33,13 @@ browser:
 .PHONY: review-browser
 review-browser: web
 	sh infra/check-review.sh
+
+.PHONY: generate benchmark lab-browser
+ORDERS ?= 10000
+SEED ?= 42
+generate:
+	docker compose run --rm seed python -m neurodb.synthetic --orders $(ORDERS) --seed $(SEED)
+benchmark:
+	python3 infra/benchmark.py
+lab-browser:
+	node apps/web/lab-checks.mjs

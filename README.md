@@ -18,18 +18,18 @@ curl http://127.0.0.1:8000/api/v1/datasets
 
 Open [NeuroDB](http://127.0.0.1:8000/) in Chrome. FastAPI serves the built React app and API together on loopback. The browser needs no external fonts, scripts or data. Schibsted Grotesk ships with its [OFL license](apps/web/public/Schibsted-Grotesk-LICENSE.txt). The [API explorer](http://127.0.0.1:8000/docs) shows the running schema.
 
-Setup generates private passwords once. Keep .env paired with the database volume. The first database startup creates four restricted roles for migrations, seed imports, the report service and review decisions. Only the API port is published on loopback. Health returns 503 until migration. Demo runs up, migrate and seed in order. Inspect the UUID and version, run make seed again and compare. Then run make reset to import a new copy with a different UUID while retaining the original. Stop with make down. Restart with make up.
+Setup generates private passwords once. Keep .env paired with the database volume. The first database startup creates five restricted roles for migrations, seed imports, reports, review decisions and job processing. Only the API port is published on loopback. Health returns 503 until migration. Demo runs up, migrate and seed in order. Inspect the UUID and version, run make seed again and compare. Then run make reset to import a new copy with a different UUID while retaining the original. Stop with make down. Restart with make up.
 
 | Target | Direct shell equivalent |
 |---|---|
 | setup | `docker compose version && python3 infra/setup.py && docker compose build api && npm --prefix apps/web ci && npm --prefix apps/web run build` |
-| up | `docker compose up -d db api` |
+| up | `docker compose up -d db api worker` |
 | migrate | `docker compose up -d --wait db && docker compose exec -T db sh /docker-entrypoint-initdb.d/s05.sh && docker compose run --rm migrate` |
 | seed | `docker compose run --rm seed` |
 | reset | `docker compose run --rm seed python -m neurodb.seed --fresh` |
-| test | `python3 -m unittest discover -s tests -v && docker compose up -d --force-recreate --wait testdb && docker compose run --rm checks` |
+| test | `python3 -m unittest discover -s tests -v && docker compose up -d --force-recreate --wait testdb testlab && docker compose run --rm checks` |
 | web | `npm --prefix apps/web run build` |
-| demo | `docker compose up -d db api && docker compose run --rm migrate && docker compose run --rm seed` |
+| demo | `make up && make migrate && make seed` |
 | browser | `npm --prefix apps/web test` after demo |
 | review-browser | `make web && sh infra/check-review.sh` with Chrome and a free loopback port 8015 |
 | down | `docker compose --profile checks down` |
@@ -129,3 +129,13 @@ Use the next message in [CODEX_PROMPTS.md](CODEX_PROMPTS.md) when its prerequisi
 One developer, roughly 10–12 hours a week for 16 weeks, one synthetic teaching schema, separate offline research projections and local services. No paid APIs, cloud accounts, real transactions or GPU required for the bounded version. Reserve a smaller graph sample on CPU. If constrained, finish S01–S06.5 and a small S07/S08 comparison before adding infrastructure. The portable demo uses SQLite in memory exclusively as a teaching aid. PostgreSQL supplies actual plans and concurrency tests for the final application.
 
 NeuroDB is a working title. Check naming availability before publishing. The proposed contribution is testable. Global novelty and performance gains are unverified.
+
+### QueryMind demonstration
+
+For a pre-S06 checkout, run `python3 infra/setup.py && make web && make demo` and restart any older API container with `docker compose restart api`. Migration 0005 adds worker permissions and cancellation to the existing job queue. The lab is a separate disposable PostgreSQL container with no published port.
+
+1. Run `make generate` for a 10,000-order synthetic snapshot. Change scale with `make generate ORDERS=50000 SEED=73`. A repeat uses the same dataset ID. The classroom fixture is for functional demonstrations only.
+2. Refresh the dashboard, open a report, choose the generated dataset and run the report with the desired interval. Select **QueryMind** from the sidebar or the mobile Report menu.
+3. Enter the local OPERATOR_TOKEN from .env. Start a trial, watch progress or cancel. Compare warm medians, p95, baseline placebo, insert cost, storage and both plans. The operator token stays in the open view. A recommendation never deploys an index.
+4. Run `make benchmark` for Q1, Q2 and Q3 against the latest generated dataset. Each job saves JSON under artifacts/s06. Run `make lab-browser` for Chrome at desktop, tablet and phone widths. `make test` uses temporary testdb and testlab only.
+5. Inspect `docker compose logs worker` after a failure. A stopped worker marks interrupted jobs failed on restart. Retry as a new job. Use `make down` to remove the disposable lab while retaining the main snapshots volume. Keep .env private.

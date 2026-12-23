@@ -8,6 +8,7 @@ from pydantic import BaseModel, NonNegativeInt
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from neurodb.benchmarks import benchmark_routes
 from neurodb.db import database
 from neurodb.review import review_routes
 from neurodb.analysis import routes, saved
@@ -41,7 +42,7 @@ def unavailable(request, exc):
 def health() -> Health:
     with engine.connect() as db:
         revision = db.scalar(text("SELECT version_num FROM alembic_version"))
-        if revision != "0004":
+        if revision != "0005":
             raise SQLAlchemyError("Unexpected schema")
         return Health(ready=True, migration=revision)
 
@@ -66,6 +67,8 @@ def invalid(request, exc):
 
 @app.exception_handler(RequestValidationError)
 def validation(request, exc):
+    if "/benchmarks" in request.url.path:
+        return invalid(request, ReportError("Check the benchmark ID and fixed index.",422,"invalid_job"))
     if request.url.path.endswith(("/review","/restore","/history")):
         return invalid(request,ReportError("Check the version, reason, evidence and decision fields.",422,"invalid_review"))
     if request.url.path.endswith("/challenge"):
@@ -93,6 +96,7 @@ def get_run(run_id: UUID) -> Run:
         return saved(db, run_id, required=False)[0]
 
 
+app.include_router(benchmark_routes(engine))
 app.include_router(review_routes(engine,database("review")))
 app.include_router(routes(engine))
 app.include_router(challenge_routes(engine))

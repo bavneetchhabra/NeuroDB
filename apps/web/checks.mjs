@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { AxeBuilder } from '@axe-core/playwright'
 
-const dir = '../../artifacts/s05/'
+const dir = '../../artifacts/s06/'
 await mkdir(dir, { recursive: true })
 const url = 'http://127.0.0.1:8000'
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
@@ -173,6 +173,8 @@ try {
       await tickets.first().waitFor()
       assert.equal(await tickets.count(), 2)
       assert.doesNotMatch(await el('.game').innerText(), /O[2-5]|suggested|guarantee|11,600|11,000/i)
+      // Compare both neutral cards with neither hovered after layout changes.
+      await p.mouse.move(0, 0)
       const looks = await tickets.evaluateAll((nodes) =>
         nodes.map((n) => {
           const s = getComputedStyle(n)

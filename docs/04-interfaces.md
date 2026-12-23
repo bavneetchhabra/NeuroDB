@@ -84,3 +84,9 @@ Return a machine code, short message and request ID. 401 missing/invalid credent
 ## S06.5 · [Dataset integration](10-datasets.md)
 
 The Research screen reads a local aggregate at build time. It contains a seed, train/validation/test sample counts and mask counts by approved source key. No source tables or labels travel through the report API. Keep future training history and performance summaries versioned and linked to experiment IDs.
+
+### S06 job protocol
+
+Send only `{"variant":"idx_capture_time"}` for Q1 or Q2, or `{"variant":"idx_merchant_time"}` for Q3. Both POST operations require the local operator bearer token. The start operation returns 202. The worker obtains the report filters, dataset and version from the saved run. Unknown keys fail validation. A missing worker returns 503. Poll the job GET for state and metrics. Cancellation sets cancel_requested and is checked before each pair and at the terminal update. A terminal job returns 409 on cancellation.
+
+The querymind-v1 evidence includes a phase, paired samples in milliseconds for reads, writes and placebo, nearest-rank p95, equality, limits, bytes, build time, run parameters, machine and plan evidence. Each pair records AB or BA order. Plain estimates and instrumented execution trees are separate. Failure records retain the reason and available samples. A teaching trial cannot recommend an index. A read timeout is five seconds per statement. DDL and insert timeouts are fifteen seconds with a three-second lock timeout.

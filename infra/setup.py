@@ -19,6 +19,11 @@ with path.open("a") as file:
         "REVIEW_PASSWORD",
         "REVIEWER_TOKEN",
         "OPERATOR_TOKEN",
+        "WORKER_PASSWORD",
+        "LAB_ADMIN_PASSWORD",
+        "LAB_DDL_PASSWORD",
+        "LAB_READ_PASSWORD",
+        "LAB_MARKER",
     ):
         if key not in keys:
             print(f"{key}={secrets.token_hex(32)}", file=file)

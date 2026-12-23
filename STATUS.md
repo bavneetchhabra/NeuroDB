@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S06. S01 through S05 passed local checks. Complete [S06.5](docs/10-datasets.md) after the isolated lab and before S07 training.
+**Next target** [S06.5](docs/10-datasets.md) before S07 training.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | S03 | Integrity and alternatives | Verified locally | T06–T10, T28–T29, starter parity and Chrome |
 | S04 | One Receipt Challenge | Verified locally | T11, T12, T25, 64 seeded comparisons and Chrome at three sizes |
 | S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
-| S06 | QueryMind | Planned | paired measurements and equality |
+| S06 | QueryMind | Verified locally | T18–T21, three live jobs and artifacts/s06/ |
 | S06.5 | Real and synthetic dataset integration | Preliminary checks complete, gate open | Olist and rel-f1 verified locally. SALT access pending. Finish synthetic controls and lab integration after S06. |
 | S07 | ML baselines | Planned | held-out evaluation |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
@@ -88,3 +88,17 @@ Append date, milestone, change summary, commands and outcomes, blockers, decisio
 - Ran experiments.download, experiments.prepare, experiments.explore, experiments.dashboard and experiments.check_postgres. Olist and rel-f1 have separate original, clean, observed and evaluator-only copies. Seeds 42, 73 and 101 masked 5,140 / 5,213 / 5,162 Olist links and 1,211 / 1,305 / 1,295 constructor links. Each seed preserved grouped chronological partitions. PostgreSQL 17 accepted the observed copies in temporary tables and matched counts before rollback. See ignored artifacts/s06_5/ for EDA and staging logs. No QueryMind timing is inferred from an import.
 - Passed make test with 38 portable tests and the PostgreSQL integration flow. Verified a clean web build without local summaries and the populated build. Checked the bundle for credentials and private field names. make browser passed with Research and prior flows at 1440×900, 768×1024 and 390×844. Reviewed desktop and phone Research captures in artifacts/s05/. Only source references and code are tracked. Local data, labels, profiles and credentials stay ignored.
 - Resume with S06. Use actual paired PostgreSQL executions and equal result checks. Then finish S06.5 with scale-generated synthetic controls, cross-source eligibility checks and reproducible workload inputs. Fit the S07 baselines and S08 GraphSAGE only after those gates. Keep held-out performance for S09. No models have been trained or scored in this work.
+
+### 2026-12-23 · S06 QueryMind
+
+- Added migration 0005, local worker and disposable lab services, allowlisted job endpoints, generator, paired measurements and the QueryMind workspace. Worker and lab advisory locks serialize jobs. Both lab roles verify the separate cluster and protected marker. Only report columns and pinned overrides cross into fresh schemas. A stopped worker leaves any abandoned schema untouched.
+- Ran `python3 infra/setup.py`, `make migrate`, `docker compose up -d api worker`, `make generate`, `make benchmark`, `make test`, `make web`, `make browser`, `make review-browser` and `make lab-browser`. T18–T21 include rejection before DDL, duplicate-sensitive mismatch, slower and missing evidence, a real statement timeout and queued and running cancellation. 42 portable and five container test methods passed. The browser checks use 1440×900, 768×1024 and 390×844. The neutral-card comparison now moves the pointer away before checking shadows.
+- Evidence is in ignored artifacts/s06, including trial.log, per-job JSON, test and browser logs and screenshots. The first three jobs used PostgreSQL 17.6 on aarch64, scale-v1 seed 42, version 0, 10,000 orders and 8,500 captures. All returned rows matched. Each phase used 30 alternating pairs. Times below are warm client medians and nearest-rank p95 in milliseconds.
+
+| Report from 1 Nov 2026 UTC | Median A / B | p95 A / B | Write median A / B per 128 inserts | Build ms | Added bytes | Outcome |
+|---|---|---|---|---|---|---|
+| Q1 Pune, one day | 0.6190 / 0.2754 | 0.6530 / 0.3046 | 0.5618 / 0.6281 | 2.704 | 352256 | Consider |
+| Q2 all cities, 29 days | 2.1772 / 1.9768 | 2.4356 / 2.4400 | 0.5861 / 0.6808 | 2.590 | 352256 | Keep baseline |
+| Q3 M1, one day | 0.2582 / 0.2064 | 0.5398 / 0.5661 | 0.6410 / 0.7459 | 5.243 | 434176 | Keep baseline |
+
+The lab uses tmpfs and warm local connections. Very short times, cache state and a single seed limit generalization. Write samples cover inserts on the copied capture relation only. No production tuning or model claim follows from this trial.
