@@ -57,3 +57,17 @@ research-audit:
 	$(RESEARCH_PYTHON) -m experiments.dashboard --all-seeds
 	$(MAKE) web
 	$(RESEARCH_PYTHON) -m experiments.evidence
+
+.PHONY: runtime-grid train train-audit train-replay
+runtime-grid:
+	$(RESEARCH_PYTHON) -m experiments.runtime
+train:
+	$(RESEARCH_PYTHON) -m experiments.leakage
+	$(RESEARCH_PYTHON) -m experiments.train
+	$(RESEARCH_PYTHON) -m experiments.publish
+	$(MAKE) research-audit
+train-audit:
+	$(RESEARCH_PYTHON) -m experiments.publish
+	$(MAKE) research-audit
+train-replay:
+	$(RESEARCH_PYTHON) -m experiments.replay

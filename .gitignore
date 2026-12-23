@@ -24,3 +24,5 @@ private_truth/
 *.parquet
 *.onnx
 .venv-research/
+/apps/api/neurodb/rank.local.json
+/apps/web/src/models.local.json

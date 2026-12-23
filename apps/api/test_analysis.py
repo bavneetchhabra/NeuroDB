@@ -4,6 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
+from unittest.mock import patch
 
 from sqlalchemy import text
 
@@ -76,6 +77,24 @@ def check_analysis(test, client, reader, key, other):
     )
     for c in findings[1]["candidates"]:
         test.assertEqual(len(c["reasons"]), 4)
+    # T22. With the optional bundle missing, exact rules and every candidate still work.
+    with patch("neurodb.reports.load_ranker", return_value=None):
+        plain = create()
+    test.assertEqual(client.get(plain).json()["model_versions"], {})
+    fallback = client.post(plain + "/scenarios").json()
+    test.assertEqual(fallback["conditional"], a["conditional"])
+    visible = client.get(plain + "/findings").json()
+    test.assertEqual(
+        [[c["order_id"] for c in item["candidates"]] for item in visible],
+        [[c["order_id"] for c in item["candidates"]] for item in findings],
+    )
+    test.assertTrue(
+        all("rank_score" not in c for item in visible for c in item["candidates"])
+    )
+    if client.get(path).json()["model_versions"].get("pair_ranker"):
+        test.assertTrue(
+            all("rank_score" in c for item in findings for c in item["candidates"])
+        )
     cities = client.post(create(template="Q2", city=None) + "/scenarios").json()
     test.assertEqual(cities["conditional"]["ranges"], golden["conditional_ranges"])
     ledger = client.post(

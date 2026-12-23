@@ -15,6 +15,21 @@ def audit_bundle(web, profiles):
     fixture = json.loads((HERE.parent / "starter/fixture.json").read_text())
     if published != {"cohorts": profiles, "fixture": len(fixture["payments"])}:
         raise ValueError("Unexpected public data")
+    local = web / "src/models.local.json"
+    if local.exists():
+        from .publish import RUNS, redact
+
+        public = json.loads(local.read_text())
+        if not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{8}", public["id"]):
+            raise ValueError("Invalid run ID")
+        run = RUNS / public["id"]
+        metrics = json.loads((run / "metrics-v1.json").read_text())
+        if public != {
+            "schema": "baselines-v1",
+            "id": metrics["id"],
+            "records": [redact(row) for row in metrics["records"]],
+        }:
+            raise ValueError("Published validation scores do not match run logs")
     dist = web / "dist"
     files = [p for p in dist.rglob("*") if p.is_file()]
     if not files or not (dist / "index.html").exists():

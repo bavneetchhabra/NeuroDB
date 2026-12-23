@@ -6,6 +6,7 @@ type Candidate = {
   order_id: string
   city: string
   feasible?: boolean
+  rank_score?: number
   lag_seconds: number
   reasons: string[]
 }
@@ -94,6 +95,15 @@ function FindingRow({ finding: f }: { finding: Finding }) {
             <li key={c.order_id}>
               <b>{c.order_id}</b>
               <span>{c.city}</span>
+              {c.rank_score != null && (
+                <small>
+                  Model rank{' '}
+                  {1 +
+                    f.candidates.filter((x) => x.rank_score != null && x.rank_score > c.rank_score!)
+                      .length}
+                  {f.candidates.filter((x) => x.rank_score === c.rank_score).length > 1 ? ' (tie)' : ''}
+                </small>
+              )}
               {c.feasible === false && <span>Ruled out by other links</span>}
               <small>
                 {c.lag_seconds % 60 === 0 ? c.lag_seconds / 60 + ' min' : c.lag_seconds + ' s'} before
@@ -383,8 +393,20 @@ export function Analysis({ run, children }: { run: Run; children: ReactNode }) {
       if (!controller.signal.aborted) wait(false)
     }
   }
+  const missingScores = result?.findings.some((f) => f.candidates.some((c) => c.rank_score == null))
   return (
     <>
+      <div className="modelFlag">
+        {run.model_versions?.pair_ranker && !missingScores ? (
+          <>
+            <b>Rules + XGBoost</b>Advisory ranking · {run.model_versions.pair_ranker.slice(0, 8)}
+          </>
+        ) : (
+          <>
+            <b>Rules only</b>Ranking model unavailable. All eligible orders remain visible.
+          </>
+        )}
+      </div>
       <div className="analysisToggle">
         <button
           className="glass"

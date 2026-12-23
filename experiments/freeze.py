@@ -10,7 +10,7 @@ from pathlib import Path
 from apps.api.neurodb.synthetic import OFFLINE_VERSION as VERSION
 from .cohorts import check_edges, profile, shared, synthetic, write
 from .dashboard import SPLITS, audit
-from .download import BASE, SOURCES, digest, fetch, raw
+from .download import BASE, SOURCES, digest, fetch, raw, verify
 from .prepare import prepare
 from .projections import eligible
 
@@ -131,7 +131,7 @@ def build(root, source, seed):
     return report
 
 
-def verify_frozen(source, seed):
+def verify_frozen(source, seed, *, training=False):
     path = location(source, seed)
     report = json.loads((path / "manifest.json").read_text())
     actual = files(path)
@@ -142,6 +142,14 @@ def verify_frozen(source, seed):
         report["seed"],
     ) != (PROTOCOL, source, seed):
         raise ValueError("Altered frozen projection")
+    if training:
+        # Integrity checks can hash sealed bytes without decoding any test labels.
+        if source != "synthetic":
+            for name, checksum in SOURCES[source]["files"].items():
+                verify(raw(source) / name, checksum)
+            if report["input_hashes"] != files(prepared(source, seed)):
+                raise ValueError("Changed frozen source")
+        return report
     if source != "synthetic":
         counts = audit(source, seed)
         if report["input_hashes"] != files(prepared(source, seed)) or any(

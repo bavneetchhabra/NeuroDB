@@ -1,4 +1,5 @@
 """Observed reports. SQL comes exclusively from the mounted query catalog."""
+import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -7,6 +8,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
+
+from .ranking import load_ranker
 
 MAX_SAFE = 2**53 - 1
 SafeInt = Annotated[int, Field(strict=True, ge=0, le=MAX_SAFE)]
@@ -136,15 +139,17 @@ def execute(db, request):
     warnings = []
     if count and request.template == "Q1":
         warnings.append("Omissions cover all cities. An unlinked capture has no confirmed city.")
+    ranker = load_ranker()
+    versions = {"pair_ranker": ranker[0]} if ranker else {}
     run = Run(id=uuid4(), request=request, observed_rows=rows, state="observed_only",
               omitted_count=integer(count), omitted_paise=integer(amount),
-              model_versions={}, warnings=warnings)
+              model_versions=versions, warnings=warnings)
     db.execute(text("""
         INSERT INTO report_run
             (id,dataset_id,version_no,template,params,engine_version,model_versions,result)
         VALUES (:id,:dataset_id,:version_no,:template,CAST(:params AS jsonb),
-                's02.1','{}',CAST(:result AS jsonb))
-    """), dict(id=run.id, dataset_id=request.dataset_id, version_no=request.version_no,
+                's02.1',CAST(:versions AS jsonb),CAST(:result AS jsonb))
+    """), dict(id=run.id, versions=json.dumps(versions), dataset_id=request.dataset_id, version_no=request.version_no,
                template=request.template, params=request.model_dump_json(exclude_none=True),
                result=run.model_dump_json(exclude_none=True)))
     return run

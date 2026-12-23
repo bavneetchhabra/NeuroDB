@@ -4,9 +4,9 @@ import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { AxeBuilder } from '@axe-core/playwright'
 
-const dir = '../../artifacts/s06/'
+const dir = '../../artifacts/s07/'
 await mkdir(dir, { recursive: true })
-const url = 'http://127.0.0.1:8000'
+const url = process.env.NEURODB_PREVIEW === '1' ? 'http://127.0.0.1:8007' : 'http://127.0.0.1:8000'
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
 const errors = []
 
@@ -274,12 +274,33 @@ try {
       }
       assert.match(await el('.source').nth(3).innerText(), /Gated/)
     }
-    assert.match(await el('.research').innerText(), /No training runs published/)
+    const fitted = await readFile(new URL('./src/models.local.json', import.meta.url), 'utf8').then(
+      JSON.parse,
+      (e) => {
+        if (e.code !== 'ENOENT') throw e
+      },
+    )
+    if (fitted) {
+      await p.getByText('Run ' + fitted.id, { exact: true }).waitFor()
+      const runtime = el('[data-fit="runtime-synthetic"]')
+      if (fitted.records.find((r) => r.task === 'runtime')?.state === 'complete') {
+        const result = fitted.records.find((r) => r.task === 'runtime')
+        assert.match(await runtime.innerText(), new RegExp(result.scores.xgboost.mae_ms.toFixed(4)))
+        await runtime.locator('summary').last().focus()
+        await p.keyboard.press('Enter')
+        await runtime.locator('svg').waitFor()
+        await runtime.evaluate((n) => n.scrollIntoView({ block: 'center' }))
+        await photo(p, 'training-' + width)
+        await p.keyboard.press('Enter')
+      }
+      await el('.research').evaluate((n) => n.scrollIntoView())
+    } else assert.match(await el('.research').innerText(), /No training runs published/)
     await photo(p, 'research-' + width)
     await audit(p)
     await click('.research button')
     await result('₹10,000')
     await el('#reports').evaluate((n) => n.scrollIntoView())
+    assert.match(await el('.modelFlag').innerText(), /Rules only|Rules \+ XGBoost/)
     await photo(p, 'workspace-' + width)
     assert(
       (await el('.palette').boundingBox()).y >=
@@ -292,6 +313,9 @@ try {
     assert.equal(await el('.proof h3').innerText(), '₹11,000 – ₹11,600')
     assert.equal(await el('.finding').count(), 3)
     assert.equal(await el('.branches li').count(), 4)
+    if ((await el('.modelFlag').innerText()).includes('XGBoost')) {
+      assert.equal(await el('.branches li').filter({ hasText: 'Model rank' }).count(), 4)
+    }
     await el('.proof').evaluate((n) => n.scrollIntoView())
     await photo(p, 'evidence-' + width)
     await el('.finding summary').nth(1).click()

@@ -75,3 +75,96 @@
 .researchSeed select {
   width: 112px;
 }
+.fit {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.fit h4 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.035em;
+}
+.training .fit p,
+.fit small,
+.fit summary,
+.fitMetrics,
+.fitId {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.fit small {
+  color: var(--muted);
+}
+.fit .micro {
+  margin: 16px 0 10px;
+}
+.fitBar {
+  display: grid;
+  grid-template-columns: minmax(112px, 1fr) 2fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.fitBar span:nth-child(2) {
+  height: 10px;
+  background: var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.fitBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+}
+.fitBar .learned {
+  background: linear-gradient(110deg, var(--accent), var(--pink));
+}
+.fitMetrics {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 6px 0;
+}
+.fitMetrics b {
+  display: block;
+  margin: 0 0 6px;
+}
+.fit summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+.fitCurve {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  margin: 8px auto;
+  color: var(--ink);
+}
+.modelFlag {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 14px;
+  line-height: 1.4;
+}
+.modelFlag b {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 4px 9px;
+  margin-right: 6px;
+  color: var(--ink);
+}
+@media (max-width: 540px) {
+  .training.reviewSheet {
+    padding: 18px 14px;
+  }
+  .fitBar {
+    grid-template-columns: minmax(90px, 1fr) minmax(20px, 1fr) auto;
+    gap: 6px;
+    font-size: 12px;
+  }
+}

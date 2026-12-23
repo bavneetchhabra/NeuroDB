@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S07 classical models on [audited inputs](docs/10-datasets.md). S06 and S06.5 passed for the available sources. SALT remains gated.
+**Next target** S08 GraphSAGE on the frozen candidate sets from [S07](docs/11-baselines.md). Keep held-out model evaluation sealed until S09. SALT remains gated.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -14,7 +14,7 @@
 | S05 | Review and branches | Verified locally | T13–T17, T27, T30 and artifacts/s05/ |
 | S06 | QueryMind | Verified locally | T18–T21, three live jobs and artifacts/s06/ |
 | S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six real projection trials. SALT and rel-salt excluded. |
-| S07 | ML baselines | Planned | held-out evaluation |
+| S07 | ML baselines | Verified locally on validation | T22–T24, 16 fits, 168 paired trials and exact replay |
 | S08 | GraphSAGE | Planned | leakage audit and comparison |
 | S09 | Evidence report | Planned | experiment bundle |
 | S10 | Release | Planned | independent setup rehearsal |
@@ -122,3 +122,17 @@ Each synthetic seed has 10,000 orders, 8,500 original captures and 84 injected r
 The first six training-projection jobs each completed 30 measured pairs, 30 placebo pairs and 30 write pairs with equal full results. Olist median reads ranged from 1.977–1.990 ms at baseline and 0.364–0.380 ms with the amount index. For rel-f1 they ranged from 0.522–0.542 ms and 0.149–0.153 ms with the date index. The seeded COPY batches slowed by 30.46–39.09% across those jobs. All six kept the baseline under the 15% write limit. These are local warm trials and only two distinct real workload configurations.
 
 Resume with the S07 prompt and verified manifests. Expand the SQL parameter grid before fitting a runtime model. Group repeated configurations, fit transformations on training only, and leave the test partition sealed until S09. No accuracy or training history is available at this gate.
+
+### 2026-12-23 · S07 classical baselines
+
+- Published run `20261223T180703Z-b62e9279`. Independent refit `20261223T180712Z-e3cd1719` reproduced every reported score, training curve and input manifest. Seeds 42, 73 and 101 use research-v1, Olist and rel-f1 separately. Only training and validation metrics were computed. The [validation report](docs/11-baselines.md) records all comparisons, feature choices and limits.
+- Added the PostgreSQL grid worker, offline feature builders, train/evaluate modules, training-only scalers, model cards, immutable metrics-v1.json per run and an audited aggregate export. Trained 9 Isolation Forest models, 6 XGBoost pair classifiers and 1 XGBoost runtime regressor. Compared them with rules, nearest time, constructor history, template medians and planner cost. Research shows fit history, sample sizes, validation comparisons and loss curves. Pinned candidate ranks are advisory. Verified the portable scorer against native XGBoost.
+- Ran `make research-audit` against the local evidence before fitting and after publication. The first Docker connection failed. The engine was restored before any measurements. Ran `python -m experiments.runtime` using the research environment, `make train`, `make train-replay`, `python -m experiments.leakage`, `python -m experiments.freeze`, `make test`, `make web` and `NEURODB_PREVIEW=1 make browser`. Ruff passed on the changed Python modules. Training used Python 3.13.9, scikit-learn 1.7.2 and XGBoost 3.1.3. The standalone application still uses Python 3.12.
+- T22 passed with missing and malformed rank artifacts. The badge stays visible when evidence opens. Rules-only and ranked previews returned the same four eligible choices and ₹11,000–₹11,600 bounds. T23 passed with no hidden reverse or future edges and invariant feature vectors after identifier and row-order scrambling on all six relational source/seed combinations. T24 passed with reconstruction of frozen files and grouped timing replay. Final checks passed 57 portable tests, six PostgreSQL test methods, the production build and Chrome at 1440×900, 768×1024 and 390×844.
+- The original server was left running at 127.0.0.1:8000. A separate updated S07 preview runs at 127.0.0.1:8007 using the same local database. A fresh normal API start loads the updated code on port 8000. The preview is a one-off Docker container named neurodb-s07-preview. Research artifacts, projections, fitted models and screenshots stay local under artifacts/s07 and ignored publication files.
+
+Validation means across seeds include synthetic anomaly precision of 89.60% versus 80.87% for rules at a 5% review budget. Synthetic missing-link top-1 was 50.34% versus 46.90% for nearest time. Olist precision at budget improved while average precision fell. rel-f1 top-1 differed by only 0.13 percentage points. No broad accuracy claim follows.
+
+For QueryMind, 168 complete PostgreSQL trials yielded 216 training and 72 validation measurements after reserving Q3 and wide windows. Each configuration stays in one split across all seeds and both index layouts. XGBoost MAE was 0.03482 ms versus 0.24838 ms for template medians and 0.12189 ms for the planner-cost fit. These are warm measurements on one machine. The two real SQL sources have insufficient distinct configurations for separate regressors. SAP SALT remains excluded.
+
+S08 should reuse the published ranking directories' candidates.json files, observed-only features and chronology. Compare validation MRR with the same masks before selecting a default. Keep all held-out metrics for S09.

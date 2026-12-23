@@ -19,7 +19,9 @@ Follow [S06.5](10-datasets.md) for Olist, SAP SALT, Stanford RelBench, license c
 
 Start from [the S06.5 commands and projections](10-datasets.md#full-s065-run). The offline generator is research-v1. The dashboard generator scale-v1 is independent and excluded from learning. Use the fixed group assignments from cohort-v2. Shared amount stress is a separate experiment from receipt reconstruction or constructor prediction. Recheck the input digests before each fit. Reserve held-out metrics for S09.
 
-## Model cards to implement
+The [S07 baseline report](11-baselines.md) records the implemented feature boundaries, validation metrics, limitations and replay commands.
+
+## Model cards and protocols
 ### A. DataDNA, unusual record ranking
 Use exact rules as baseline. Train Isolation Forest on standardized training-only numeric inputs such as log amount, time gap, merchant frequency, customer order frequency when observable, local capture count and deviation from merchant median. Mark missing feature values explicitly. Do not treat a high anomaly score as evidence of a duplicate. Select threshold on validation at a fixed review budget, e.g. top 5%. Evaluate precision at budget, recall, PR-AUC and per-error confusion counts. Present ordinary business outliers as a false-positive stress test. Measure whether the model finds anything beyond the rules.
 

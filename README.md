@@ -34,13 +34,13 @@ Setup generates private passwords once. Keep .env paired with the database volum
 | review-browser | `make web && sh infra/check-review.sh` with Chrome and a free loopback port 8015 |
 | down | `docker compose --profile checks down` |
 
-The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Screenshots go to ignored `artifacts/s06/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
+The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Browser screenshots go to ignored `artifacts/s07/` and lab screenshots to `artifacts/s06/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
 
 ### Research datasets
 
-Open **Research** in the workspace to inspect available sample sizes and training status. Follow [the S06.5 source guide](docs/10-datasets.md) to download verified Olist and Stanford RelBench inputs, prepare separate clean and masked copies, check PostgreSQL compatibility and build the aggregate view. SAP SALT requires publisher-authorized access. Normal setup and CI work offline from these sources. QueryMind measures SQL performance now. Model fitting starts in S07.
+Open **Research** in the workspace to inspect available sample sizes and training status. Follow [the S06.5 source guide](docs/10-datasets.md) to download verified Olist and Stanford RelBench inputs, prepare separate clean and masked copies, check PostgreSQL compatibility and build the aggregate view. SAP SALT requires publisher-authorized access. Normal setup and CI work offline from these sources. QueryMind measures SQL performance now. Research displays local training history and validation results after S07 fitting.
 
-For local academic research, review the [source restrictions](docs/10-datasets.md) first. After `make demo` and `make test`, use Python 3.12 or 3.13 with curl and the pinned Parquet dependency.
+For local academic research, review the [source restrictions](docs/10-datasets.md) first. After `make demo` and `make test`, use Python 3.12 or 3.13 with curl and the pinned research dependencies.
 
 ```sh
 python3.13 -m venv .venv-research
@@ -50,6 +50,19 @@ make browser
 ```
 
 Use `make research RESEARCH_PYTHON=/path/to/python` with an existing compatible interpreter. This downloads permitted inputs on a cache miss, reproduces seeds 42, 73 and 101, checks temporary tables, runs six measured lab trials, rebuilds Research and audits the export. Use `make research-audit` to rebuild and recheck existing evidence without starting new trials. In Research, switch the seed to compare split counts and masks. Each seed is a replicate of a source. Do not sum the real-world rows across seeds.
+
+### S07 training and demonstration
+
+After the research setup above, leave the PostgreSQL lab idle and run these commands.
+
+```sh
+make runtime-grid
+make train
+make train-replay
+make browser
+```
+
+Open **Research**, select a seed and expand the validation comparisons and training curves. In **City total**, inspect the evidence to see the model rank beside each eligible order. With no local ranker the same report shows **Rules only**. All model scores are advisory. See [the S07 results and reproducibility guide](docs/11-baselines.md) for the exact split policy, artifact locations and limitations.
 
 ### Approve and restore a change in S05
 

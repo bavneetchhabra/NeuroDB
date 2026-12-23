@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from .proof import analyze, world
+from .ranking import candidate_scores, load_ranker
 from .quality import Order, Payment
 from .reports import ReportError, Run
 
@@ -25,6 +26,7 @@ class Candidate(BaseModel):
     lag_seconds: float
     reasons: list[str]
     feasible: bool | None = None
+    rank_score: float | None = None
 
 
 class Finding(BaseModel):
@@ -50,21 +52,25 @@ class Scenarios(BaseModel):
 def snapshot(db, request):
     args = request.model_dump(exclude_none=True)
     rows = db.execute(
-        text("""
+        text(
+            """
         SELECT c.payment_id, c.merchant, c.provider_ref, c.amount_paise, c.captured_at,
                c.observed_order_id, r.assigned_order_id
         FROM capture c LEFT JOIN resolution r ON c.dataset_id=r.dataset_id
              AND c.payment_id=r.payment_id AND r.version_no=:version_no
         WHERE c.dataset_id=:dataset_id AND NOT coalesce(r.excluded,false)
-    """),
+    """
+        ),
         args,
     )
     payments = {r[0]: Payment(*r) for r in rows}
     rows = db.execute(
-        text("""
+        text(
+            """
         SELECT order_id, merchant, city, total_paise, ordered_at
         FROM store_order WHERE dataset_id=:dataset_id
-    """),
+    """
+        ),
         args,
     )
     orders = {r[0]: Order(*r) for r in rows}
@@ -73,10 +79,12 @@ def snapshot(db, request):
 
 def saved(db, run_id, required=True):
     row = db.execute(
-        text("""
+        text(
+            """
         SELECT r.result, a.proof FROM report_run r
         LEFT JOIN run_analysis a ON a.run_id=r.id WHERE r.id=:id
-    """),
+    """
+        ),
         dict(id=run_id),
     ).one_or_none()
     if row is None:
@@ -114,16 +122,19 @@ def record(db, run_id):
     findings = proof.pop("findings")
     proof["rules_version"] = VERSION
     inserted = db.scalar(
-        text("""
+        text(
+            """
         INSERT INTO run_analysis(run_id, rules_version, proof)
         VALUES (:id, :version, CAST(:data AS jsonb))
         ON CONFLICT DO NOTHING RETURNING run_id
-    """),
+    """
+        ),
         dict(id=run_id, version=VERSION, data=json.dumps(proof)),
     )
     if inserted is None:
         return saved(db, run_id)[1]
 
+    ranker = load_ranker()
     for item in findings:
         fid = uuid4()
         options = item["candidates"]
@@ -134,10 +145,12 @@ def record(db, run_id):
             for c in options
         }
         db.execute(
-            text("""
+            text(
+                """
             INSERT INTO finding(id, run_id, payment_id, kind, evidence)
             VALUES (:fid, :run, :payment, :kind, CAST(:data AS jsonb))
-        """),
+        """
+            ),
             dict(
                 fid=fid,
                 run=run_id,
@@ -147,13 +160,23 @@ def record(db, run_id):
             ),
         )
         if options:
+            scores = candidate_scores(
+                item, run.model_versions.get("pair_ranker"), ranker
+            )
             db.execute(
-                text("""
-                INSERT INTO candidate(finding_id, order_id, reasons)
-                VALUES (:fid, :oid, CAST(:reasons AS jsonb))
-            """),
+                text(
+                    """
+                INSERT INTO candidate(finding_id, order_id, reasons, rank_score)
+                VALUES (:fid, :oid, CAST(:reasons AS jsonb), :score)
+            """
+                ),
                 [
-                    dict(fid=fid, oid=c["order_id"], reasons=json.dumps(c["reasons"]))
+                    dict(
+                        fid=fid,
+                        oid=c["order_id"],
+                        reasons=json.dumps(c["reasons"]),
+                        score=scores.get(c["order_id"]),
+                    )
                     for c in options
                 ],
             )
@@ -220,8 +243,9 @@ def routes(engine):
         with engine.connect() as db:
             saved(db, run_id)
             rows = db.execute(
-                text("""
-                SELECT f.id, f.payment_id, f.kind, f.evidence, c.order_id, c.reasons, o.city AS source_city
+                text(
+                    """
+                SELECT f.id, f.payment_id, f.kind, f.evidence, c.order_id, c.rank_score, c.reasons, o.city AS source_city
                 FROM (SELECT * FROM finding WHERE run_id=:id
                       ORDER BY payment_id, kind LIMIT :limit OFFSET :offset) f
                 JOIN report_run u ON u.id=f.run_id
@@ -229,7 +253,8 @@ def routes(engine):
                   AND o.order_id=f.evidence->>'effective_order_id'
                 LEFT JOIN candidate c ON c.finding_id=f.id
                 ORDER BY f.payment_id,f.kind,c.order_id
-            """),
+            """
+                ),
                 dict(id=run_id, limit=limit, offset=offset),
             )
             results = {}
@@ -253,6 +278,7 @@ def routes(engine):
                         Candidate(
                             order_id=row.order_id,
                             reasons=row.reasons,
+                            rank_score=row.rank_score,
                             **row.evidence["order_details"][row.order_id],
                         )
                     )

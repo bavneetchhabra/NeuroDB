@@ -65,7 +65,7 @@ Under ignored `artifacts/datasets/<source>/<revision>/`, raw contains original b
 | Synthetic research-v1 | 10,000 orders and 8,500 captures | 8,584 including retries | 5,196 | 1,658 | 1,730 | 424 |
 | SAP SALT | Access pending | — | — | — | — | — |
 
-Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. No model performance has been measured.
+Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. The [S07 report](11-baselines.md) lists the later model validation results separately.
 
 ## Full S06.5 run
 

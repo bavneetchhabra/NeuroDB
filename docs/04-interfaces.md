@@ -90,3 +90,11 @@ The Research screen reads a local aggregate at build time. It contains a seed, t
 Send only `{"variant":"idx_capture_time"}` for Q1 or Q2, or `{"variant":"idx_merchant_time"}` for Q3. Both POST operations require the local operator bearer token. The start operation returns 202. The worker obtains the report filters, dataset and version from the saved run. Unknown keys fail validation. A missing worker returns 503. Poll the job GET for state and metrics. Cancellation sets cancel_requested and is checked before each pair and at the terminal update. A terminal job returns 409 on cancellation.
 
 The querymind-v1 evidence includes a phase, paired samples in milliseconds for reads, writes and placebo, nearest-rank p95, equality, limits, bytes, build time, run parameters, machine and plan evidence. Each pair records AB or BA order. Plain estimates and instrumented execution trees are separate. Failure records retain the reason and available samples. A teaching trial cannot recommend an index. A read timeout is five seconds per statement. DDL and insert timeouts are fifteen seconds with a three-second lock timeout.
+
+### S07 scoring
+
+On report creation, model_versions.pair_ranker pins the local score bundle fingerprint when available. The saved report and database column agree. Findings can include a numeric rank_score per candidate. Larger margins rank earlier. A tie leaves both choices tied. The value is an uncalibrated tree sum used only for ordering.
+
+The solver builds its proof first. Scoring reads that proof without changing candidates or feasibility. If the artifact is absent, invalid or changed since the report was created, new analysis uses the rules alone. Scores already saved with a run remain immutable. The browser shows a visible fallback badge.
+
+Research reads an optional build-time aggregate in models.local.json. It exposes fit identifiers, seeds, task and source, counts, fit duration, validation measures and training loss curves. The application can run without this file, XGBoost, scikit-learn or the offline research projections.

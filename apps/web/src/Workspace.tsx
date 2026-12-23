@@ -31,6 +31,7 @@ export type Run = {
   observed_rows: Array<Total | Group | Payment>
   omitted_count: number
   omitted_paise: number
+  model_versions?: { pair_ranker?: string }
   warnings: string[]
 }
 export type View = 'results' | 'sql' | 'review' | 'timeline' | 'challenge' | 'research' | 'lab'

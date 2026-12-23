@@ -1,3 +1,4 @@
+import { Training } from './Training'
 import { useEffect, useRef, useState } from 'react'
 import sources from '../../../experiments/sources.json'
 import './research.css'
@@ -108,13 +109,7 @@ export function Research({ back }: { back: () => void }) {
           <b>{published ? published.fixture + ' payments' : 'Teaching only'}</b>
         </div>
       </section>
-      <section className="reviewSheet">
-        <h3>Training history and performance</h3>
-        <p>
-          No training runs published. Model performance will appear after training and evaluation.
-          Measured index trials are available in QueryMind.
-        </p>
-      </section>
+      <Training seed={seed} />
       <button className="link" onClick={back}>
         ← Back to report
       </button>

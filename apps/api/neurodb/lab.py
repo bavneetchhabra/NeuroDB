@@ -3,7 +3,7 @@
 import os
 import platform
 import secrets
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from time import perf_counter_ns
 from random import Random
 from uuid import uuid4
@@ -125,7 +125,7 @@ def copies(ddl, readers):
             ddl.commit()
 
 
-def populate(main, ddl, schema, params):
+def populate(main, ddl, schema, params, projection=None):
     ddl.exec_driver_sql(f"SET search_path TO {schema}")
     counts = {}
     for table, definition in TABLES.items():
@@ -140,11 +140,15 @@ def populate(main, ddl, schema, params):
         if table == "resolution":
             query += " AND version_no=:version_no"
         query += " ORDER BY 2,3"
-        rows = main.execution_options(stream_results=True).execute(text(query), params)
+        rows = (
+            main.execution_options(stream_results=True).execute(text(query), params)
+            if projection is None
+            else nullcontext(projection[table])
+        )
         counts[table] = 0
-        with rows, ddl.connection.driver_connection.cursor() as cursor:
+        with rows as stream_rows, ddl.connection.driver_connection.cursor() as cursor:
             with cursor.copy(f"COPY {table} FROM STDIN") as stream:
-                for row in rows:
+                for row in stream_rows:
                     stream.write_row(tuple(row))
                     counts[table] += 1
     ddl.exec_driver_sql(
@@ -265,11 +269,11 @@ def machine(ddl):
     )
 
 
-def benchmark(main, request, variant, seed, generator, tick, metrics):
-    if VARIANTS[request.template] != variant or generator not in (
-        "campus-v1",
-        "scale-v1",
-    ):
+def benchmark(
+    main, request, variant, seed, generator, tick, metrics, *, projection=None
+):
+    allowed = ("campus-v1", "scale-v1") if projection is None else ("research-v1",)
+    if VARIANTS[request.template] != variant or generator not in allowed:
         raise LabError("unsupported_snapshot")
     params = request.model_dump(exclude_none=True)
     sql = SQL[request.template]
@@ -286,7 +290,7 @@ def benchmark(main, request, variant, seed, generator, tick, metrics):
         metrics.update(machine(ddl))
         for i, schema in enumerate(schemas):
             tick("copy", i)
-            counts = populate(main, ddl, schema, params)
+            counts = populate(main, ddl, schema, params, projection)
             if i and metrics["counts"] != counts:
                 raise LabError("copy_mismatch")
             metrics["counts"] = counts
