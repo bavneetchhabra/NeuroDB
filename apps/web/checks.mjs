@@ -136,24 +136,22 @@ try {
       ),
     )
     await drag(p, width)
-    if (width === 1440) {
-      for (const name of ['Sunset', 'Ocean', 'Candy', 'Midnight', 'Forest', 'Aurora']) {
-        const radio = p.getByRole('radio', { name })
-        await radio.check()
-        await p.reload()
-        await p.evaluate(() => document.fonts.ready)
-        assert(await radio.isChecked())
-        assert.equal(await el('html').getAttribute('data-theme'), name)
-        const ratio = await contrast(p)
-        console.log(name, 'minimum intro contrast', ratio.toFixed(2))
-        assert(ratio >= 4.5)
-        await photo(p, 'theme-' + name)
-      }
-      await p.getByRole('radio', { name: 'Aurora' }).focus()
-      await p.keyboard.press('ArrowRight')
-      assert(await p.getByRole('radio', { name: 'Sunset' }).isChecked())
-      await p.keyboard.press('ArrowLeft')
+    for (const name of ['Sunset', 'Ocean', 'Candy', 'Midnight', 'Forest', 'Aurora']) {
+      const radio = p.getByRole('radio', { name })
+      await radio.check()
+      await p.reload()
+      await p.evaluate(() => document.fonts.ready)
+      assert(await radio.isChecked())
+      assert.equal(await el('html').getAttribute('data-theme'), name)
+      const ratio = await contrast(p)
+      console.log(name, 'minimum intro contrast', ratio.toFixed(2))
+      assert(ratio >= 4.5)
+      await photo(p, 'theme-' + name + '-' + width)
     }
+    await p.getByRole('radio', { name: 'Aurora' }).focus()
+    await p.keyboard.press('ArrowRight')
+    assert(await p.getByRole('radio', { name: 'Sunset' }).isChecked())
+    await p.keyboard.press('ArrowLeft')
     const reveals = []
     p.on('request', (r) => {
       if (r.url().includes('/challenge') && r.method() === 'POST') reveals.push(r.postDataJSON())
@@ -174,7 +172,10 @@ try {
     const hidden = async () => {
       await tickets.first().waitFor()
       assert.equal(await tickets.count(), 2)
-      assert.doesNotMatch(await el('.game').innerText(), /O[2-5]|suggested|guarantee|11,600|11,000/i)
+      assert.doesNotMatch(
+        await el('.game').innerText(),
+        /O[2-5]|suggested|guarantee|11,600|11,000/i,
+      )
       // Compare both neutral cards with neither hovered after layout changes.
       await p.mouse.move(0, 0)
       const looks = await tickets.evaluateAll((nodes) =>
@@ -203,7 +204,10 @@ try {
       await comparisons.last().innerText(),
       /P3 → O4[\s\S]+₹11,600[\s\S]+Uncertainty left\s*₹0/,
     )
-    assert.deepEqual(await el('.changed span:first-child').allTextContents(), ['P3 → O5', 'P3 → O4'])
+    assert.deepEqual(await el('.changed span:first-child').allTextContents(), [
+      'P3 → O5',
+      'P3 → O4',
+    ])
     assert.match(await el('.reason').innerText(), /O2 and O3 are both in Pune/)
     await photo(p, 'comparison-' + width)
     await audit(p)
@@ -254,8 +258,35 @@ try {
     await click('.actions .glass')
     await result('₹10,000')
     await result('₹1,600')
-    if (width === 390) await el('.mobile select').selectOption('research')
-    else await p.getByRole('button', { name: 'Research', exact: true }).click()
+    if (width === 390) {
+      const menu = el('.drawerTrigger')
+      const dialog = p.getByRole('dialog', { name: 'Workspace navigation' })
+      await menu.focus()
+      await p.keyboard.press('Enter')
+      await dialog.waitFor()
+      assert.equal(await dialog.locator('[aria-pressed=true]').count(), 1)
+      await photo(p, 'drawer-' + width)
+      await audit(p)
+      await p.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      assert(await menu.evaluate((n) => n === document.activeElement))
+      await menu.tap()
+      await dialog.getByRole('button', { name: 'Close menu' }).tap()
+      await dialog.waitFor({ state: 'hidden' })
+      await menu.tap()
+      await p.touchscreen.tap(375, 420)
+      await dialog.waitFor({ state: 'hidden' })
+      await menu.tap()
+      await p.setViewportSize({ width: 768, height: 1024 })
+      await menu.waitFor({ state: 'detached' })
+      await p.setViewportSize({ width, height })
+      await menu.waitFor()
+      assert.equal(await menu.getAttribute('aria-expanded'), 'false')
+      await menu.press('Enter')
+      await dialog.getByRole('button', { name: 'Research' }).press('Enter')
+      await dialog.waitFor({ state: 'hidden' })
+      console.log('Drawer touch, Escape, focus return, rotation and keyboard selection passed')
+    } else await p.getByRole('button', { name: 'Research', exact: true }).click()
     await el('.research').waitFor()
     assert.equal(await el('.source').count(), 5)
     let published
@@ -422,7 +453,10 @@ try {
     await el('.proof summary').first().click()
     await click('.switcher button:last-child')
     assert.equal(await el('.worlds tbody tr').count(), 4)
-    assert.deepEqual(await el('.worlds tbody td:last-child').allTextContents(), Array(4).fill('₹12,000'))
+    assert.deepEqual(
+      await el('.worlds tbody td:last-child').allTextContents(),
+      Array(4).fill('₹12,000'),
+    )
     await el('.worlds').evaluate((n) => n.scrollIntoView({ block: 'center' }))
     await photo(p, 'mappings-' + width)
     assert(await el('.worlds').evaluate((n) => n.scrollWidth <= n.clientWidth))
@@ -435,8 +469,12 @@ try {
     assert.equal(await el('pre').evaluate((n) => n.isContentEditable), false)
     await click('.views button:first-child')
     const select = async (i) => {
-      if (width === 390) await el('.mobile select').selectOption('Q' + i)
-      else
+      if (width === 390) {
+        await el('.drawerTrigger').tap()
+        await el('.workspaceDrawer')
+          .getByRole('button', { name: new RegExp('^Q' + i) })
+          .tap()
+      } else
         await el('aside button')
           .nth(i - 1)
           .click()
@@ -531,7 +569,8 @@ try {
   let attempt = 0
   await p.route('**/datasets?*', async (route) => {
     attempt++
-    if (attempt === 1) return route.fulfill({ status: 503, json: { message: 'Database is not ready.' } })
+    if (attempt === 1)
+      return route.fulfill({ status: 503, json: { message: 'Database is not ready.' } })
     if (attempt === 2) return route.fulfill({ json: [] })
     const rows = await (await route.fetch()).json()
     return route.fulfill({ json: [...rows, { ...rows[0], id: crypto.randomUUID() }] })
@@ -542,7 +581,9 @@ try {
   await p.getByText('No datasets yet.', { exact: false }).waitFor()
   await p.locator('.link').click()
   await p.locator('.results').waitFor()
-  await p.route('**/runs?*', (route) => route.fulfill({ json: { cities: [], merchants: [], sql: {} } }))
+  await p.route('**/runs?*', (route) =>
+    route.fulfill({ json: { cities: [], merchants: [], sql: {} } }),
+  )
   await p.locator('.fixture select').selectOption({ index: 1 })
   await p.getByText('This dataset has no available', { exact: false }).waitFor()
   await p.unroute('**/runs?*')
@@ -600,7 +641,9 @@ try {
   await p.locator('.replay').click()
   await p.locator('.ticket').first().waitFor()
   await p.route('**/challenge', (route) =>
-    route.fulfill({ json: { state: 'unresolved', reason: 'unreadable_receipt', hypothetical: false } }),
+    route.fulfill({
+      json: { state: 'unresolved', reason: 'unreadable_receipt', hypothetical: false },
+    }),
   )
   await p.locator('.ticket').last().click()
   await p.getByText('There is no readable receipt', { exact: false }).waitFor()

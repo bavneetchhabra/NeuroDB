@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from experiments.evaluate import source_revision
-from infra.release import check
+from infra.release import check, local_secrets
 
 
 class Release(unittest.TestCase):
@@ -31,12 +31,37 @@ class Release(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 check(name, b"{}")
 
+    def test_unapproved_locations_and_disguised_data(self):
+        for path, payload in [
+            ("apps/web/public/observations.txt", b"rows"),
+            ("scratch/labels.py", b"labels=[]"),
+            ("contracts/export.sql", b"select 1"),
+            ("docs/notes.md", b"event,kind,link,amount\n"),
+            ("docs/paper.md", b"order_id,payment_sequential,payment_type\n"),
+            ("apps/api/migrations/versions/0999.sql", b"COPY captures FROM stdin;\n"),
+            ("experiments/outputs.py", b"binary\x00"),
+        ]:
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                check(path, payload)
+
+    def test_local_values_checked_even_without_variable_names(self):
+        with TemporaryDirectory() as tmp:
+            env = Path(tmp) / ".env"
+            self.assertEqual(local_secrets(env), ())
+            env.write_text('REVIEWER_TOKEN="example-value"\nANALYSIS_SECONDS=2\n')
+            values = local_secrets(env)
+            self.assertEqual(values, (b"example-value",))
+            check("README.md", b"2 seconds", values)
+            with self.assertRaises(ValueError) as ex:
+                check("README.md", b"Copied example-value into a note", values)
+            self.assertNotIn("example-value", str(ex.exception))
+
     def test_credentials_and_copied_result_rows(self):
         check(".env.example", b"REVIEWER_TOKEN=")
         check("contracts/experiments.csv", b"header")
         for path, value in [
             (".env.example", b"REVIEWER_TOKEN=abc"),
-            ("x.py", b"OPERATOR_TOKEN=" + b"a" * 64),
+            ("tests/x.py", b"OPERATOR_TOKEN=" + b"a" * 64),
             ("contracts/experiments.csv", b"header\nresult"),
         ]:
             with self.subTest(path=path), self.assertRaises(ValueError):

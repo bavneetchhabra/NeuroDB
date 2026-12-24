@@ -12,7 +12,10 @@ try {
     [768, 1024],
     [390, 844],
   ]) {
-    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })
+    const context = await browser.newContext({
+      viewport: { width, height },
+      reducedMotion: 'reduce',
+    })
     const page = await context.newPage()
     page.setDefaultTimeout(15000)
     await page.goto('http://127.0.0.1:8000')
@@ -26,9 +29,10 @@ try {
       .getAttribute('value')
     await select.selectOption(value)
     await page.locator('.results').first().waitFor()
-    if (await page.locator('.mobile select').isVisible())
-      await page.locator('.mobile select').selectOption('lab')
-    else await page.getByRole('button', { name: 'QueryMind' }).click()
+    if (await page.locator('.drawerTrigger').isVisible()) {
+      await page.locator('.drawerTrigger').press('Enter')
+      await page.getByRole('dialog').getByRole('button', { name: 'QueryMind' }).press('Enter')
+    } else await page.getByRole('button', { name: 'QueryMind' }).click()
     const input = page.getByLabel('Operator token')
     await input.fill(token)
     if (width === 1440) {
@@ -61,7 +65,10 @@ try {
     await page.screenshot({ path: dir + 'lab-' + width + '.jpg', quality: 88 })
     await page.locator('.lab summary').first().click()
     await page.locator('.lab summary').last().click()
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    )
     assert.deepEqual(
       (
         await new AxeBuilder({ page })

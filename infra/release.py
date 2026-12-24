@@ -19,29 +19,48 @@ ALLOW_JSON = {
     "apps/api/neurodb/demo_receipts.json",
     "starter/fixture.json",
 }
+# Match source types to their intended directories. A suffix alone would allow
+# a database dump or a generated report to enter the source package.
 SOURCE = {
-    ".py",
-    ".md",
-    ".sql",
-    ".sh",
-    ".yml",
-    ".yaml",
-    ".ini",
-    ".css",
-    ".tsx",
-    ".ts",
-    ".js",
-    ".mjs",
-    ".txt",
-    ".lock",
+    "docs": {".md"},
+    "tests": {".py"},
+    "infra": {".sh", ".py"},
+    "starter": {".py"},
+    "experiments": {".py"},
+    "apps/api": {".py"},
+    "apps/api/neurodb": {".py"},
+    "apps/api/migrations": {".py"},
+    "apps/api/migrations/versions": {".py", ".sql"},
+    "apps/web": {".mjs"},
+    "apps/web/src": {".ts", ".tsx", ".css"},
 }
 SPECIAL = {
     ".gitignore",
     ".env.example",
     "Makefile",
+    "compose.yaml",
+    ".github/workflows/foundation.yml",
+    "START_PROMPT.txt",
+    "README.md",
+    "AGENTS.md",
+    "CODEX_PROMPTS.md",
+    "QUICKSTART.md",
+    "STATUS.md",
     "apps/api/Dockerfile",
+    "apps/api/alembic.ini",
+    "apps/api/requirements.lock",
     "apps/web/index.html",
+    "apps/web/public/Schibsted-Grotesk-LICENSE.txt",
+    "apps/web/vite.config.js",
     "contracts/experiments.csv",
+    "contracts/analysis.sql",
+    "contracts/queries.sql",
+    "contracts/research.sql",
+    "contracts/schema.sql",
+    "experiments/requirements.txt",
+    "experiments/graph-requirements.txt",
+    "experiments/salt-requirements.txt",
+    "experiments/report.css",
 }
 PRIVATE = {
     ".env",
@@ -58,18 +77,47 @@ PRIVATE = {
 }
 
 
-def check(path, payload):
+def local_secrets(env):
+    """Read only this project's local credential values. Never log them."""
+    if not env.is_file():
+        return ()
+    values = []
+    for line in env.read_text().splitlines():
+        name, _, value = line.partition("=")
+        if name.strip().endswith(("_TOKEN", "_PASSWORD", "LAB_MARKER")):
+            value = value.strip().strip(chr(34) + chr(39))
+            if len(value) >= 8:
+                values.append(value.encode())
+    return tuple(values)
+
+
+def check(path, payload, secrets=()):
     p = Path(path)
     if (
         p.is_absolute()
+        or "\\" in path
+        or p.as_posix() != path
         or ".." in p.parts
         or PRIVATE.intersection(p.parts)
         or any(part.startswith(".env") and part != ".env.example" for part in p.parts)
     ):
         raise ValueError("Private or invalid path " + path)
-    if path not in ALLOW_JSON | SPECIAL and p.suffix not in SOURCE:
+    if path not in ALLOW_JSON | SPECIAL and p.suffix not in SOURCE.get(
+        p.parent.as_posix(), set()
+    ):
         raise ValueError("Unreviewed file " + path)
+    if any(value in payload for value in secrets):
+        raise ValueError("Local credential in " + path)
     text = payload.decode("utf-8")
+    if "\x00" in text or re.search(
+        r"(?im)^\\?COPY\s+[^;]+?\s+FROM\s+stdin;|^-- PostgreSQL database dump", text
+    ):
+        raise ValueError("Unexpected binary or database export in " + path)
+    if re.search(
+        r"(?im)^\s*(?:order_id,payment_sequential,|event,kind,link,amount|row_id,constructor_id|event,merchant,reference,amount,link,day,minute)",
+        text,
+    ):
+        raise ValueError("Research rows or labels in " + path)
     if path == "contracts/experiments.csv" and len(text.splitlines()) != 1:
         raise ValueError("Generated results in contract")
     if path == ".env.example" and any(
@@ -100,6 +148,7 @@ def build():
         marker.external_attr = 0o100644 << 16
         z.writestr(marker, commit + "\n")
     archive = buf.getvalue()
+    secrets = local_secrets(ROOT / ".env")
     checked = set()
     with ZipFile(BytesIO(archive)) as z:
         for entry in z.infolist():
@@ -112,7 +161,7 @@ def build():
                 if z.read(entry) != (commit + "\n").encode():
                     raise ValueError("Invalid source revision")
             else:
-                check(name, z.read(entry))
+                check(name, z.read(entry), secrets)
             checked.add(name)
     if not ALLOW_JSON | SPECIAL <= checked:
         raise ValueError("Incomplete release")

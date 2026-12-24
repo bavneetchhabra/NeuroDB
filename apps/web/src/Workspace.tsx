@@ -106,7 +106,9 @@ function Results({ run }: { run: Run }) {
         <strong>{money(run.omitted_paise)}</strong>
         <p>
           {run.warnings[0] ||
-            (ledger ? 'Unlinked payments for this merchant.' : 'Unlinked payments across all cities.')}
+            (ledger
+              ? 'Unlinked payments for this merchant.'
+              : 'Unlinked payments across all cities.')}
         </p>
       </div>
     </div>
@@ -362,6 +364,123 @@ function Report({
   )
 }
 
+const destinations = [
+  { id: 'challenge', title: 'Challenge', icon: '◇' },
+  { id: 'review', title: 'Review', icon: '✓' },
+  { id: 'timeline', title: 'Timeline', icon: '↶' },
+  { id: 'lab', title: 'QueryMind', icon: '◫' },
+  { id: 'research', title: 'Research', icon: '◎' },
+] as const
+
+function WorkspaceNavigation({
+  template,
+  view,
+  select,
+  show,
+}: Pick<Props, 'template' | 'view' | 'select' | 'show'>) {
+  const drawer = useRef<HTMLDialogElement>(null)
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 740px)').matches)
+  const [open, setOpen] = useState(false)
+  const standard = view === 'results' || view === 'sql'
+  const title = standard
+    ? reports.find((r) => r.id === template)?.title
+    : destinations.find((d) => d.id === view)?.title
+  useEffect(() => {
+    const mq = matchMedia('(max-width: 740px)')
+    const resize = () => {
+      drawer.current?.close()
+      setOpen(false)
+      setNarrow(mq.matches)
+    }
+    mq.addEventListener('change', resize)
+    return () => mq.removeEventListener('change', resize)
+  }, [])
+  const links = (
+    <>
+      <div className="micro">Reports</div>
+      {reports.map((r) => (
+        <button
+          key={r.id}
+          aria-pressed={standard && template === r.id}
+          onClick={() => {
+            drawer.current?.close()
+            select(r.id)
+            show('results')
+          }}
+        >
+          <small>{r.id}</small> {r.title}
+        </button>
+      ))}
+      <div className="micro reviewRail">Tools</div>
+      {destinations.map((d) => (
+        <button
+          key={d.id}
+          aria-pressed={view === d.id}
+          onClick={() => {
+            drawer.current?.close()
+            if (d.id === 'challenge') select('Q1')
+            show(d.id)
+          }}
+        >
+          <small aria-hidden="true">{d.icon}</small> {d.title}
+        </button>
+      ))}
+    </>
+  )
+  if (!narrow) return links
+  return (
+    <div className="mobile">
+      <button
+        className="drawerTrigger"
+        aria-haspopup="dialog"
+        aria-controls="workspace-drawer"
+        aria-expanded={open}
+        onClick={() => {
+          drawer.current?.showModal()
+          setOpen(true)
+        }}
+      >
+        <svg width="19" height="19" aria-hidden="true" viewBox="0 0 20 20">
+          <path
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            d="M2 4h16M2 10h16M2 16h10"
+          />
+        </svg>
+        Menu<span>{title}</span>
+      </button>
+      <dialog
+        ref={drawer}
+        id="workspace-drawer"
+        className="workspaceDrawer glass"
+        aria-label="Workspace navigation"
+        onClose={() => setOpen(false)}
+        onClick={(e) => {
+          if (e.target !== e.currentTarget) return
+          const bounds = e.currentTarget.getBoundingClientRect()
+          if (
+            e.clientX < bounds.left ||
+            e.clientX > bounds.right ||
+            e.clientY < bounds.top ||
+            e.clientY > bounds.bottom
+          )
+            drawer.current?.close()
+        }}
+      >
+        <div className="drawerHead">
+          <strong>NeuroDB</strong>
+          <button onClick={() => drawer.current?.close()} aria-label="Close menu">
+            ×
+          </button>
+        </div>
+        {links}
+      </dialog>
+    </div>
+  )
+}
+
 export function Workspace({ template, select, view, show, active, activate }: Props) {
   const standard = view === 'results' || view === 'sql'
   const [datasets, list] = useState<Dataset[]>()
@@ -410,74 +529,7 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
             <i />
             <i />
           </div>
-          <div className="micro">Reports</div>
-          {reports.map((r) => (
-            <button
-              key={r.id}
-              aria-pressed={standard && template === r.id}
-              onClick={() => {
-                select(r.id)
-                show('results')
-              }}
-            >
-              <small>{r.id}</small> {r.title}
-            </button>
-          ))}
-          <button
-            aria-pressed={view === 'challenge'}
-            onClick={() => {
-              select('Q1')
-              show('challenge')
-            }}
-          >
-            <small aria-hidden="true">◇</small> Challenge
-          </button>
-          <div className="micro reviewRail">Decisions</div>
-          <button aria-pressed={view === 'review'} onClick={() => show('review')}>
-            <small aria-hidden="true">✓</small> Review
-          </button>
-          <button aria-pressed={view === 'timeline'} onClick={() => show('timeline')}>
-            <small aria-hidden="true">↶</small> Timeline
-          </button>
-          <button aria-pressed={view === 'lab'} onClick={() => show('lab')}>
-            <small aria-hidden="true">◫</small> QueryMind
-          </button>
-          <button aria-pressed={view === 'research'} onClick={() => show('research')}>
-            <small aria-hidden="true">◎</small> Research
-          </button>
-          <label className="mobile">
-            Report
-            <select
-              value={standard ? template : view}
-              onChange={(e) => {
-                const value = e.target.value
-                if (value === 'challenge') select('Q1')
-                if (
-                  value === 'challenge' ||
-                  value === 'review' ||
-                  value === 'timeline' ||
-                  value === 'lab' ||
-                  value === 'research'
-                )
-                  show(value)
-                else {
-                  select(value as Template)
-                  show('results')
-                }
-              }}
-            >
-              {reports.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.id} · {r.title}
-                </option>
-              ))}
-              <option value="challenge">One Receipt Challenge</option>
-              <option value="review">Review</option>
-              <option value="timeline">Timeline</option>
-              <option value="lab">QueryMind</option>
-              <option value="research">Research</option>
-            </select>
-          </label>
+          <WorkspaceNavigation template={template} view={view} select={select} show={show} />
         </aside>
         <article>
           {standard && (
@@ -521,7 +573,9 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
                 key={dataset.id}
                 {...{ dataset, template, view, show }}
                 advance={(version) =>
-                  list((ds) => ds?.map((d) => (d.id === dataset.id ? { ...d, version_no: version } : d)))
+                  list((ds) =>
+                    ds?.map((d) => (d.id === dataset.id ? { ...d, version_no: version } : d)),
+                  )
                 }
               />
             </>

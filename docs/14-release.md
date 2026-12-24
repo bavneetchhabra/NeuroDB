@@ -75,25 +75,65 @@ This conceptual diagram omits composite keys. Dataset membership is enforced by 
 
 ## Acceptance audit · 24 December 2026
 
-The local command logs live under ignored `artifacts/s10/`. The release rehearsal started with a Git archive of eb77386, new credentials, a fresh Compose project and independent volumes. No local model or research files were present during setup, initial browser testing or the first lab trials. Subsequent regression checks exercised the model-enabled app and corrected API and phone layout. The timing worker always used the lab database.
+The [acceptance criteria](07-quality.md) define 35 gates. The checks below passed on the local Mac. Run `make test` for the portable and PostgreSQL tests, then use the additional commands listed below. The initial rehearsal used a clean archive, fresh credentials, an independent Compose project and empty volumes. The classroom app ran with no model files. The second pass also checked the populated dashboard. A clean install cannot reproduce private research results without the authorized inputs.
 
-| Gates | Evidence and outcome |
-|---|---|
-| T01–T05 | make setup, make test and make demo. Empty migration, repeat seed, cross-dataset isolation, half-open UTC intervals and input rejection passed. The API suite checks all 17 operations on 14 paths, success and error response references, request bodies, required fields and auth declarations. See setup.log, test.log, demo.log and final.log. |
-| T06–T12, T28–T29 | Portable and database tests in final.log. Duplicate rules, conflicts, collision-free enumeration, incomplete search, outside-city candidates, fixture parity, zero impact, O4 and O5, contradiction and unreadable evidence passed. |
-| T13–T17, T30 | Real competing transactions, replay, conflict, injected audit failure, rollback, restore, permissions and historical reads passed. The old run remains ₹10,000 after approval. See final.log and review.log. |
-| T18–T21 | make benchmark, make lab-browser and database tests. Rejected unsafe targets, mismatched rows, timeout and cancellation. A broken browser poll was retried and a live rerun cancelled. Q1, Q2 and Q3 each used 30 read pairs and kept baseline in the initial rehearsal. See benchmark.log and lab-final.log. |
-| T22–T24 | browser.log exercises the no-model fallback. make graph-check, make train-replay, make graph-replay and make graph-audit reproduced 19 classical fits, six GraphSAGE histories and selected checkpoints. Feature order, masked edges and opaque ID permutations passed. See graph-check.log, train-replay.log, graph-replay.log, graph-audit.log and leakage.log. |
-| T25–T27 | make browser and make review-browser. Hidden choices, zero review side effects, JSON, CSV, printable evidence, keyboard navigation, stale head and lost-response recovery passed. Checked Chrome at 1440×900, 768×1024 and 390×844, including mobile selection, report → challenge → review and timeline restore. See full-browser.log, review.log and the S09 PDF. |
-| T31–T35 | Portable source checks, six optional SALT checks, all-seed PostgreSQL staging with rollback, observed-only projections and make research-audit passed. Recomputed dashboard metrics and checked all 120 reserved median labels against the measured source logs. See salt.log, postgres.log, live-audit.log and the [S09 protocol](13-blind-evidence.md). |
+### Evidence by gate
 
-The mobile lab caption inherited a single-line table style and pushed the last column outside its panel. Fixed layout, wrapping and a browser assertion now keep every timing cell visible. The health and dataset operation names were aligned with OpenAPI and job metrics made explicitly required in the contract. Screenshots are in the S05, S07, S08, S09 and rehearsal S06 artifact folders. The six palette reloads on desktop recorded minimum intro contrast above 7.5. Lens tests measured changed text beneath the lens and zero changes in the outside sample at all three widths. The live visual reference was unavailable to the reader during release review. Previously saved S02 frames supplied the comparison. The phone lens starts above the title to keep both actions clear.
+The paths below are relative to the project. Short log names refer to the ignored directory `artifacts/s10/audit-0824/`. The first rehearsal and the two training replay logs remain one level above it. Test files in the table live in `tests/` or `apps/api/`. The API suite invokes the report, analysis, challenge and review assertions as part of the same database test. The database suite has seven tests and verifies the contract for 17 OpenAPI operations across 14 paths.
+
+| Gate | Verified outcome | Test or command and local log |
+|---|---|---|
+| T01 | Independent miniature runs without PostgreSQL | `test_demo.py` · pg.log |
+| T02 | Empty migration and two seeds produced one dataset, one base version, six orders and five captures | `test_database.py` · pg.log |
+| T03 | Reused IDs stayed within their dataset | `test_reports.py` and `test_database.py` · pg.log |
+| T04 | UTC midnight included at start and excluded at end | `test_reports.py` · pg.log |
+| T05 | Unsupported template, invalid parameters and unknown city rejected with 422 | `test_reports.py` · pg.log |
+| T06 | Equal amounts with different references retained | `test_proof.py` · pg.log |
+| T07 | Conflicting references flagged for a human | `test_proof.py` · pg.log |
+| T08 | PostgreSQL and the independent starter agreed on four worlds at ₹12,000 each | `test_analysis.py` · pg.log |
+| T09 | Fixed assignments respected and no repeated order | `test_proof.py` · pg.log |
+| T10 | Empty or incomplete search withheld precise bounds | `test_proof.py` · pg.log |
+| T11 | P2 guaranteed ₹0 and P3 guaranteed ₹600 without a persistent decision | `test_challenge.py` · pg.log |
+| T12 | O4 gave ₹11,600 and O5 gave ₹11,000 for Pune | `test_challenge.py` · pg.log |
+| T13 | Two waiting sessions yielded one commit and a stale-head 409 | `test_review.py` · pg.log |
+| T14 | Identical request replayed once, changed body conflicted | `test_review.py` · pg.log |
+| T15 | Injected audit failure rolled back the version, override, event and head | `test_review.py` · pg.log |
+| T16 | v4 restored v0 and v5 restored v3 with original history intact | `test_review.py` · pg.log |
+| T17 | Missing and invalid tokens received 401 and the wrong role received 403 | `test_review.py` · pg.log |
+| T18 | Main database and unmarked lab targets refused | `test_lab.py` · pg.log |
+| T19 | Changed rows with unchanged totals failed the comparison | `test_lab.py` and `test_querymind.py` · pg.log |
+| T20 | Slower, missing and high-overhead trials withheld a recommendation | `test_querymind.py` and `make benchmark` · pg.log and benchmark.log |
+| T21 | Timeout and cancellation ended the job. Browser recovered from a lost poll and cancelled a rerun | `test_lab.py` and `make lab-browser` · pg.log and lab.log |
+| T22 | Missing or invalid models left the rule-based workflow usable | `test_baselines.py` and clean `make browser` · pg.log and browser.log |
+| T23 | Target, reverse and future edges masked. Scrambled identifiers did not change predictions | `make graph-check`, `make graph-audit`, `python -m experiments.leakage` · graph-check.log, graph-audit.log and leakage.log |
+| T24 | Repeated seeds preserved split membership and observed projections. Replays matched 19 classical fits and six graph histories | `test_cohorts.py`, `make train-replay` and `make graph-replay` · pg.log, ../train-replay.log and ../graph-replay.log |
+| T25 | No premature answer or change to the review state on either blind seed | `test_challenge.py`, `test_blind.py` and `make browser` · pg.log and model-browser.log |
+| T26 | UI amounts, units, versions and assumptions matched exports. HTML, CSV, JSON and printable evidence checked | `make evidence` and `make browser` · evidence.log and model-browser.log |
+| T27 | Keyboard review, phone controls, retry after outage and lost response replay passed | `make browser` and `make review-browser` · model-browser.log and review.log |
+| T28 | Plausible assignments outside the requested city retained | `test_proof.py` · pg.log |
+| T29 | Partial capture and contradictory receipts routed for manual review | `test_proof.py` · pg.log |
+| T30 | Pinned v0 stayed ₹10,000 while v1 reported ₹10,600 | `test_review.py` · pg.log |
+| T31 | Changed inputs rejected and gated access respected | `test_sources.py`, `test_cohorts.py` and `experiments.test_salt` · pg.log and salt.log |
+| T32 | Invalid keys, amounts, orphans and timestamps rejected or counted | `test_cohorts.py` and `test_sources.py` · pg.log |
+| T33 | Grouped splits and masked siblings checked across the three seeds | `test_cohorts.py` and `python -m experiments.leakage` · pg.log and leakage.log |
+| T34 | Temporary staging matched row and missing-link counts, then rolled back. Browser bundle checked for private inputs | `python -m experiments.check_postgres --all-seeds` and `make research-audit` · postgres.log and evidence.log |
+| T35 | Profiles, eligible sources, histories and metrics traced to logs including 120 reserved runtime medians | `test_cohorts.py` and `make evidence` · pg.log and evidence.log |
+
+Run the optional Python modules using `.venv-research/bin/python` after [research setup](../README.md#research-datasets). Use `-m unittest -v experiments.test_salt` for the six importer checks. Replay the existing [blind evaluation](13-blind-evidence.md) with `make evidence`. Changing the selected models requires an independent future test cohort.
+
+### What changed after testing
+
+- The health and dataset operation names now match the OpenAPI contract. Job metrics are explicitly required. The mobile lab caption wraps and the browser suite checks that the final column stays visible.
+- The phone **Menu** opens a translucent drawer. It shares the three reports and five tools with the desktop sidebar. Touch dismissal, Escape, focus return, rotation and keyboard selection are covered. The review suite tests defer, reject, approve, compare and restore on disposable data.
+- Chrome loaded the [live reference](https://liquid-liquid-glass-landing-page-with-real-refract-v1.21st.app/). We compared the opening frame, dragged its lens, switched to Ocean and inspected its translucent preview. NeuroDB keeps the phone lens above the heading to leave both actions clear. Its denser tables sit on quieter panels. See reference.log and reference-*.jpg, plus the S05 to S09 screenshots under `artifacts/`.
+- At 1440×900, 768×1024 and 390×844 the lens changed 5,783, 3,208 and 2,102 sampled heading pixels respectively. The outside sample stayed unchanged. All six palettes persisted on reload at each size. The Ocean tablet intro initially measured 4.15:1. Darker text and a fainter decorative ring brought it to 8.26:1. The lowest measured intro contrast after the fix was 5.60:1 on Forest at tablet width. These samples cover intro body text. Keyboard, reduced-motion, fallback and automated accessibility checks complement them.
+- Each QueryMind trial on 10,000 synthetic orders used 30 paired reads per template. In the recheck, Q1 and Q2 qualified for consideration. Q3 reduced median read time by 27.08% but increased insert cost by 26.32%, above the 15% limit. The worker kept the baseline. No index was deployed.
 
 ## Packaging and limits
 
-Run `make release` in a clean Git checkout. The packager reads the committed tree, checks filenames, text formats, obvious credential patterns, the blank environment sample and the empty metrics contract, then creates a source ZIP and SHA-256 file under artifacts/s10. It embeds a REVISION marker for offline provenance. Check the digest from that directory with `shasum -a 256 -c <file>.sha256`. The demo receipt file and independent teaching oracle are intentional synthetic inputs. No original research rows or private evaluation cases belong in a distribution.
+Run `make release` in a clean Git checkout. The packager reads the committed tree, checks approved directories and file types, compares content against local credential values, rejects known export headers, database dumps and credential patterns, verifies the blank environment sample and the header-only metrics contract, then creates a source ZIP and SHA-256 file under artifacts/s10. It embeds a REVISION marker for offline provenance. Check the digest from that directory with `shasum -a 256 -c <file>.sha256`. These checks catch known formats. Review new files and changes before every release. The demo receipt file and independent teaching oracle are intentional synthetic inputs. No original research rows or private evaluation cases belong in a distribution.
 
-[Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) identifies CC BY-NC-SA 4.0. The [RelBench license register](https://huggingface.co/datasets/stanford-star/relbench-v1) lists Ergast rel-f1 under CC BY-NC-SA 3.0. [SAP SALT](https://huggingface.co/datasets/SAP/SALT) requires publisher access and lists CC BY-NC-SA 4.0 on its dataset card. Its repository has separate terms. Respect the original access conditions and [source-specific restrictions](10-datasets.md). No gated downloads or weights are included.
+[Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) identifies CC BY-NC-SA 4.0. The [RelBench license register](https://huggingface.co/datasets/stanford-star/relbench-v1) lists Ergast rel-f1 under CC BY-NC-SA 3.0. [SAP SALT](https://huggingface.co/datasets/SAP/SALT) requires publisher access and lists CC BY-NC-SA 4.0 on its dataset card. The [repository license file](https://github.com/SAP-samples/salt/blob/main/LICENSE) says CC BY-NC 4.0. Keep the card and repository terms distinct. Respect the original access conditions and [source-specific restrictions](10-datasets.md). No gated downloads or weights are included.
 
 Only local Chrome and the tested Docker environment were exercised. Automated accessibility scans supplement keyboard and visual checks. They cannot establish every assistive technology, real phone or browser combination. Measurements depend on the machine, small-case distribution, matching assumptions and seeded corruption. The application supports three query templates, bounded enumeration and local roles. No production payment integration or deployment is included.
 

@@ -702,6 +702,94 @@ pre {
 .mobile {
   display: none;
 }
+body:has(.workspaceDrawer[open]) {
+  overflow: hidden;
+}
+.drawerTrigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  font-size: 15px;
+}
+.drawerTrigger span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.workspaceDrawer.glass {
+  position: fixed;
+  inset: 10px auto 10px 10px;
+  margin: 0;
+  padding: 16px;
+  width: min(326px, 92vw);
+  height: calc(100dvh - 20px);
+  max-height: none;
+  max-width: none;
+  border: 1px solid var(--rim);
+  border-radius: 26px;
+  color: var(--ink);
+  background:
+    linear-gradient(140deg, var(--field), transparent),
+    color-mix(in srgb, var(--base) 90%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspaceDrawer::backdrop {
+  background: #080e263d;
+  backdrop-filter: blur(4px);
+}
+.workspaceDrawer button {
+  min-height: 44px;
+  padding: 10px 12px;
+  font-weight: 550;
+  font-size: 16px;
+}
+.workspaceDrawer [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 750;
+}
+.workspaceDrawer [aria-pressed='true']::after {
+  content: '';
+  float: right;
+  margin: 8px 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: var(--accent);
+}
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.drawerHead button {
+  width: 44px;
+  text-align: center;
+  font-size: 24px;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspaceDrawer[open] {
+    animation: reveal-drawer 0.2s ease-out;
+  }
+}
+@keyframes reveal-drawer {
+  from {
+    opacity: 0;
+    transform: translateX(-12%);
+  }
+}
+
 @media (max-width: 980px) {
   .window.glass {
     grid-template-columns: 180px minmax(0, 1fr);
@@ -725,8 +813,13 @@ pre {
   .lens {
     width: 165px;
   }
+  /* The decorative ring crosses the copy at narrower aspect ratios. */
+  .ring {
+    opacity: 0.32;
+  }
   .intro p {
     max-width: 530px;
+    color: var(--ink);
   }
 }
 @media (max-width: 740px) {
@@ -912,8 +1005,7 @@ pre {
   article {
     padding-top: 14px;
   }
-  .fixture,
-  .mobile {
+  .fixture {
     display: grid;
     grid-template-columns: 58px minmax(0, 1fr);
     align-items: center;

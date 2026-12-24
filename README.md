@@ -38,6 +38,8 @@ Setup generates private passwords once. Keep .env paired with the database volum
 | review-browser | `make web && sh infra/check-review.sh` with Chrome and a free loopback port 8015 |
 | down | `docker compose --profile checks down` |
 
+On Windows with Docker Desktop, use a WSL2 shell with Docker integration and install Python, Make, Node and Chrome inside that environment. The commands above and the [Makefile](Makefile) then use the same paths. For native PowerShell 7, replace `python3` with `py -3` in the direct commands. For the demo run the up, migrate and seed rows in order. Use WSL2 for the shell-based review and optional research workflows. The Windows steps are untested.
+
 The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Browser screenshots go to ignored `artifacts/s07/` and lab screenshots to `artifacts/s06/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
 
 ### Research datasets
@@ -201,7 +203,7 @@ NeuroDB is a working title. Check naming availability before publishing. The pro
 For a pre-S06 checkout, run `python3 infra/setup.py && make web && make demo` and restart any older API container with `docker compose restart api`. Migration 0005 adds worker permissions and cancellation to the existing job queue. The lab is a separate disposable PostgreSQL container with no published port.
 
 1. Run `make generate` for a 10,000-order synthetic snapshot. Change scale with `make generate ORDERS=50000 SEED=73`. A repeat uses the same dataset ID. The classroom fixture is for functional demonstrations only.
-2. Refresh the dashboard, open a report, choose the generated dataset and run the report with the desired interval. Select **QueryMind** from the sidebar or the mobile Report menu.
+2. Refresh the dashboard, open a report, choose the generated dataset and run the report with the desired interval. Select **QueryMind** from the sidebar or open **Menu** on a phone. Use Tab to reach a report or tool, Enter to select it and Escape to close the drawer.
 3. Enter the local OPERATOR_TOKEN from .env. Start a trial, watch progress or cancel. Compare warm medians, p95, baseline placebo, insert cost, storage and both plans. The operator token stays in the open view. A recommendation never deploys an index.
 4. Run `make benchmark` for Q1, Q2 and Q3 against the latest generated dataset. Each job saves JSON under artifacts/s06. Run `make lab-browser` for Chrome at desktop, tablet and phone widths. `make test` uses temporary testdb and testlab only.
 5. Inspect `docker compose logs worker` after a failure. A stopped worker marks interrupted jobs failed on restart. Retry as a new job. Use `make down` to remove the disposable lab while retaining the main snapshots volume. Keep .env private.

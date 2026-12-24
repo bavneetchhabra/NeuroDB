@@ -4,7 +4,7 @@ S06.5 follows the S06 PostgreSQL lab and precedes any S07 fit. The repeatable ga
 
 ## Source register
 
-Checked on 23 December 2026. [The source registry](../experiments/sources.json) pins revisions and file digests. This project uses the following releases for local, non-commercial academic research. Keep source credits, license links, a description of transformations and usage restrictions with derived data. Review redistribution rights, including ShareAlike obligations, before sharing derivatives or weights. Do not commit source rows or model files.
+Rechecked on 24 December 2026. [The source registry](../experiments/sources.json) pins revisions and file digests. This project uses the following releases for local, non-commercial academic research. Keep source credits, license links, a description of transformations and usage restrictions with derived data. Review redistribution rights, including ShareAlike obligations, before sharing derivatives or weights. Do not commit source rows or model files.
 
 ### Olist Brazilian E-Commerce
 
@@ -18,7 +18,7 @@ Suitable tasks include grouped payment anomaly experiments and offline SQL workl
 
 ### SAP SALT
 
-[SAP's repository](https://github.com/SAP-samples/salt) points to [the gated Hugging Face release](https://huggingface.co/datasets/SAP/SALT). The [dataset metadata](https://huggingface.co/api/datasets/SAP/SALT) declares CC BY-NC-SA 4.0. The [repository license text](https://github.com/SAP-samples/salt/blob/main/LICENSE) says CC BY-NC 4.0. Keep the distinction in the manifest and check the accepted release terms before importing. The publisher requires login and consent to share account information. The automatic downloader stops before requesting gated files. Never use a mirror to bypass that choice.
+[SAP's repository](https://github.com/SAP-samples/salt) points to [the gated Hugging Face release](https://huggingface.co/datasets/SAP/SALT). The [dataset metadata](https://huggingface.co/api/datasets/SAP/SALT) declares CC BY-NC-SA 4.0. The repository README also describes CC BY-NC-SA 4.0 except where noted. The [repository license text](https://github.com/SAP-samples/salt/blob/main/LICENSE) says CC BY-NC 4.0. Keep the distinction in the manifest and check the accepted release terms before importing. The source package excludes the gated files, processed records, row-level predictions and trained weights. The publisher requires login and consent to share account information. The automatic downloader stops before requesting gated files. Never use a mirror to bypass that choice.
 
 Metadata confirms sales documents, sales document items, customers, addresses and a prejoined representation. Start with the normalized tables and the official train/test split. Map document to items, item to customer roles and customer to address only where the release permits it. Validate actual keys, time zones and nullability after authorized download. Exclude personal and address attributes. Keep the joined representation out of masked tasks to avoid duplicate answer columns.
 

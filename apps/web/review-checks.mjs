@@ -66,7 +66,8 @@ try {
     await el('.results').waitFor()
     const initial = await el('.resultHead a').getAttribute('href')
     if (width === 390) {
-      await el('.mobile select').selectOption('review')
+      await el('.drawerTrigger').press('Enter')
+      await p.getByRole('dialog').getByRole('button', { name: 'Review' }).press('Enter')
       await el('.proposal').waitFor()
       await press('.deskBar button:last-child')
       await p.getByRole('heading', { name: 'Version timeline' }).waitFor()
@@ -138,7 +139,9 @@ try {
     await field('Restore from').selectOption('0')
     await send('Return to the original fixture')
     await el('.results').getByText('₹10,000', { exact: true }).waitFor()
-    assert(!(await p.evaluate((t) => JSON.stringify([localStorage, sessionStorage]).includes(t), token)))
+    assert(
+      !(await p.evaluate((t) => JSON.stringify([localStorage, sessionStorage]).includes(t), token)),
+    )
     assert.deepEqual(errors, [])
     console.log(
       'Review, defer, reject, lost response, replay, compare, exclusion and restore passed',
