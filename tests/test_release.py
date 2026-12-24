@@ -28,6 +28,7 @@ class Release(unittest.TestCase):
                 p.relative_to(release.ROOT).as_posix()
                 for p in (release.ROOT / "experiments").glob("*.py")
             }
+            sources.update(release.SCREENSHOTS)
             for name in sorted(release.ALLOW_JSON | release.SPECIAL | sources):
                 if name != "experiments/results.py":
                     z.writestr("NeuroDB/" + name, (release.ROOT / name).read_bytes())
@@ -40,6 +41,15 @@ class Release(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, r"experiments/results\.py"):
                     release.build()
             self.assertFalse((Path(tmp) / "artifacts").exists())
+
+    def test_only_reviewed_fixture_screenshots_ship(self):
+        for name in release.SCREENSHOTS:
+            image = (release.ROOT / name).read_bytes()
+            check(name, image)
+            with self.assertRaisesRegex(ValueError, "Unreviewed screenshot"):
+                check(name, image + b"unreviewed")
+            with self.assertRaisesRegex(ValueError, "Unreviewed file"):
+                check("docs/images/other.jpg", image)
 
     def test_excludes_local_and_generated_files(self):
         for name in [

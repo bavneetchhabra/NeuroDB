@@ -28,7 +28,7 @@ Candidate tasks include enterprise field completion, relational classification a
 
 The public [revision metadata](https://huggingface.co/api/datasets/SAP/SALT/revision/e7ea0258c0d78fb337e6a1af11fa96e8baf06fe8?blobs=true) supplies the SHA-256 digests in `experiments/sources.json`. The importer reads only `I_SalesDocument_train.parquet` and `I_SalesDocumentItem_train.parquet`. It leaves the official test release, customer, address and prejoined files alone. The 2026-12-24 run verified both authorized files against these hashes. Only aggregate results are included here.
 
-Complete the research setup in [README](../README.md#research-datasets) first. If you accept the publisher’s terms, obtain access using your own Hugging Face account. Use the local login prompt for a read token with access to SAP/SALT. Keep credentials out of project files and chat.
+Complete the setup in [the reproduction guide](reproduction.md#research-datasets) first. If you accept the publisher’s terms, obtain access using your own Hugging Face account. Use the local login prompt for a read token with access to SAP/SALT. Keep credentials out of project files and chat.
 
 ```sh
 .venv-research/bin/python -m pip install -r experiments/salt-requirements.txt

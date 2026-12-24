@@ -8,7 +8,7 @@ For example, the Pune teaching report permits ₹11,000 to ₹11,600. If the rea
 
 ## Reproduce or audit
 
-Use the [research setup](../README.md#research-datasets), [S07](11-baselines.md) and [S08](12-graphsage.md) first. Keep the same research environment, checkpoints, graphs, verified inputs and PostgreSQL logs. Gated SALT is optional. Only use authorized training files. The demo and portable checks work without any research data.
+Use the [research setup](reproduction.md#research-datasets), [S07](11-baselines.md) and [S08](12-graphsage.md) first. Keep the same research environment, checkpoints, graphs, verified inputs and PostgreSQL logs. Gated SALT is optional. Only use authorized training files. The demo and portable checks work without any research data.
 
 ```sh
 make graph-audit

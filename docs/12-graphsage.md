@@ -8,7 +8,7 @@ The original S07 comparison is [documented here](11-baselines.md). The data prep
 
 ## Run it
 
-Start with a complete published S07 run and the original frozen data on disk. On a clean checkout, follow [the README](../README.md#s07-training-and-demonstration) first. Use the same Python research environment for all commands. The application and portable tests run without torch. No database server or GPU is needed for fitting from the prepared files.
+Start with a complete published S07 run and the original frozen data on disk. On a clean checkout, follow [the training guide](reproduction.md#s07-training-and-demonstration) first. Use the same Python research environment for all commands. The application and portable tests run without torch. No database server or GPU is needed for fitting from the prepared files.
 
 ```sh
 .venv-research/bin/python -m pip install -r experiments/graph-requirements.txt

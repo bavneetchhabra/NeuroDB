@@ -9,6 +9,11 @@ import subprocess
 from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+# Only the two visually reviewed synthetic fixtures may ship as images.
+SCREENSHOTS = {
+    "docs/images/receipt-challenge.jpg": "31cede2696069d45bee206fa5b2c46d41de2b9dccc63aad14257f445c44ce676",
+    "docs/images/city-report.jpg": "f437e4a5599fe4117291e0ed506c0b0d0f6bc84389a1c2daae9581badd8db0a6",
+}
 ALLOW_JSON = {
     "contracts/golden.json",
     "contracts/openapi.json",
@@ -42,6 +47,7 @@ SPECIAL = {
     ".github/workflows/foundation.yml",
     "START_PROMPT.txt",
     "README.md",
+    "CONTRIBUTING.md",
     "AGENTS.md",
     "CODEX_PROMPTS.md",
     "QUICKSTART.md",
@@ -114,6 +120,10 @@ def check(path, payload, secrets=()):
         or any(part.startswith(".env") and part != ".env.example" for part in p.parts)
     ):
         raise ValueError("Private or invalid path " + path)
+    if path in SCREENSHOTS:
+        if sha256(payload).hexdigest() != SCREENSHOTS[path]:
+            raise ValueError("Unreviewed screenshot " + path)
+        return
     if path not in ALLOW_JSON | SPECIAL and p.suffix not in SOURCE.get(
         p.parent.as_posix(), set()
     ):
@@ -175,7 +185,7 @@ def build():
             else:
                 check(name, z.read(entry), secrets)
             checked.add(name)
-    missing = (ALLOW_JSON | SPECIAL | EVIDENCE_MODULES) - checked
+    missing = (ALLOW_JSON | SPECIAL | EVIDENCE_MODULES | set(SCREENSHOTS)) - checked
     if missing:
         raise ValueError("Incomplete release, missing " + ", ".join(sorted(missing)))
     output = ROOT / "artifacts/s10"
