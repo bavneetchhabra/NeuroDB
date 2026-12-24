@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S08 GraphSAGE on the frozen candidate sets from [S07](docs/11-baselines.md). Keep held-out model evaluation sealed until S09. The authorized SAP SALT training files are verified locally and support the QueryMind runtime comparison.
+**Next target** S09 blind evaluation and evidence. Read [S08](docs/12-graphsage.md), run `make graph-audit` and use the frozen choices before opening any held-out labels. The authorized SAP SALT training files are verified locally and support the QueryMind runtime comparison.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | S06 | QueryMind | Verified locally | T18–T21, three live jobs and artifacts/s06/ |
 | S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six original projection trials. SALT verified separately for QueryMind. rel-salt excluded. |
 | S07 | ML baselines | Verified locally on validation | T22–T24, 19 fits, 168 synthetic and 468 real-source jobs, exact replay |
-| S08 | GraphSAGE | Planned | leakage audit and comparison |
+| S08 | GraphSAGE | Verified locally on validation | Six CPU fits, exact replay, 488 validation queries, frozen per-task defaults |
 | S09 | Evidence report | Planned | experiment bundle |
 | S10 | Release | Planned | independent setup rehearsal |
 
@@ -154,3 +154,13 @@ S08 should reuse the published ranking directories' candidates.json files, obser
 - The [SALT results](docs/11-baselines.md#querymind-on-sap-salt) use 216 training and 72 validation timings. XGBoost validation MAE was 0.23455 ms, compared with 0.27095 ms for planner cost and 2.71587 ms for template medians. Every one of the 144 nonreserved jobs kept the baseline because write overhead exceeded 15%. No main database indexes changed.
 - Scope is SQL runtime prediction on the two normalized SALT training tables. No SAP field classifier, rel-salt duplication, production repair or official test evaluation was performed. Logs stay in `artifacts/s07/salt/` and raw trials in `artifacts/s07/real-grid-v1/salt/`.
 - Verified six importer tests, Ruff, the production web build, `make test` (62 portable and seven PostgreSQL tests) and `NEURODB_PREVIEW=1 make browser` at 1440×900, 768×1024 and 390×844. Both existing API health checks returned ready. Open Research at http://127.0.0.1:8007/ and scroll to **SAP SALT** and **QueryMind · SAP SALT runtime**. Expand the metrics and training curve. The next milestone is S08 using the latest frozen ranking candidates.
+
+### 2026-12-24 · S08 CPU GraphSAGE
+
+- Published `20261224T043555Z-1e2d4950` against S07 `20261223T183351Z-b129eb3d`. The six S07 candidate files, masks, input hashes and rankings matched across seeds 42, 73 and 101 before fitting. Both sources were evaluated separately. Replay `20261224T043719Z-9398d03a` matched epoch losses, candidate logits, validation metrics and chosen checkpoints.
+- Added the `experiments/graph_*.py` modules, pinned optional dependencies, portable and PyG tests, and the Research GraphSAGE comparison. The [S08 report](docs/12-graphsage.md) records coverage, top-1, recall@3, MRR, timing, memory, limitations and commands. Training uses two 64-unit PyG layers with separate node-type projections and grouped softmax. All 488 validation queries count. Four F1 targets were outside the candidate sets.
+- The validation-only defaults are GraphSAGE for receipts (mean MRR 0.7548 against 0.7479 for XGBoost) and XGBoost for F1 (0.9268 against 0.9092 for GraphSAGE). The synthetic gain is small and reversed on seed 101. The recent-team rule already matched every F1 validation query on seed 42. These are offline choices. The live advisory scorer, exact solver and approval flow are unchanged.
+- Reproduce with `.venv-research/bin/python -m pip install -r experiments/graph-requirements.txt`, `make graph-check`, `make graph` and `make graph-replay`. The verified stages include `python -m experiments.graph_run`, `python -m experiments.graph_report`, `make graph-audit` and `make research-audit`. The publication root is `artifacts/s08/runs/20261224T043555Z-1e2d4950/`. Preserve `preflight.json`, `selection.json`, `metrics-v1.json`, model cards, weights and per-epoch logs there. Only verified aggregates are exported to ignored `apps/web/src/graph.local.json`.
+- The four-query learning diagnostic initially failed with dropout enabled. The diagnostic now runs without dropout and discards its network before training. All six passed. Actual training used 20% dropout. The first combined inference audit crashed on this Mac. Separate native XGBoost inference resolved the crash. All six checkpoint replays and shuffled-key checks passed. PyG 2.7.0 emits a PyTorch JIT deprecation warning with torch 2.15.0. Training and replay completed.
+- Passed 67 portable tests (including five S08 tests), three additional PyG tests, seven PostgreSQL tests, Ruff, TypeScript/Vite, the Research evidence audit and Chrome at 1440×900, 768×1024 and 390×844. Screenshots are `artifacts/s08/graph-<width>.jpg`. Run logs include `train.log`, `replay.log`, `audit-final.log`, `check-final.log`, `research-final.log`, `backend-final.log` and `browser-final.log` under `artifacts/s08/`. Docker was initially stopped. Restored the stopped state after verification and checked ports 8000 and 8007.
+- To demonstrate, start Docker and use `make demo`, open Research and choose seed 73. Expand validation metrics and epoch history, then compare seed 101. S09 should use the frozen selection and load the exact S07 and S08 checkpoints before its one-time evaluation. Held-out scores remain sealed.

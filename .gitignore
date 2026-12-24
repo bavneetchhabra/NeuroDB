@@ -26,3 +26,6 @@ private_truth/
 .venv-research/
 /apps/api/neurodb/rank.local.json
 /apps/web/src/models.local.json
+
+# S08 offline aggregate metrics
+/apps/web/src/graph.local.json

@@ -76,12 +76,23 @@ def audit_bundle(web, profiles):
                             "Published runtime error does not match predictions"
                         )
                 print("Verified real runtime predictions", source, len(predictions))
+        graph = web / "src/graph.local.json"
+        if graph.exists():
+            from .graph_report import audit
+
+            if json.loads(graph.read_text()).get("s07") == public["id"]:
+                audit()
+            else:
+                print("S08 comparison pending for new S07 inputs")
     dist = web / "dist"
     files = [p for p in dist.rglob("*") if p.is_file()]
     if not files or not (dist / "index.html").exists():
         raise ValueError("Build the dashboard first")
     forbidden = (
         "private_truth",
+        "validation-logits.json",
+        "weights.pt",
+        "candidates.json",
         "shared_observed",
         "prepared-v1-",
         "cohort-v2-",

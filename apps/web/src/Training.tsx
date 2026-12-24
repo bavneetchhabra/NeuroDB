@@ -1,3 +1,5 @@
+import { GraphResults } from './GraphResults'
+
 type Task = 'ranking' | 'runtime' | 'amount' | 'anomaly'
 type Fit = {
   task: Task
@@ -191,6 +193,7 @@ export function Training({ seed }: { seed: string }) {
   const report = trained?.schema === 'baselines-v1' ? trained : undefined
   return (
     <section className="reviewSheet training">
+      {report && <GraphResults run={report.id} seed={Number(seed || 42)} />}
       <h3>Training history and performance</h3>
       {!report ? (
         <p>No training runs published. Rule-based checks remain available.</p>

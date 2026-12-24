@@ -6,6 +6,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 
 const dir = '../../artifacts/s07/'
 await mkdir(dir, { recursive: true })
+await mkdir('../../artifacts/s08/', { recursive: true })
 const url = process.env.NEURODB_PREVIEW === '1' ? 'http://127.0.0.1:8007' : 'http://127.0.0.1:8000'
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
 const errors = []
@@ -301,6 +302,53 @@ try {
     )
     if (fitted) {
       await p.getByText('Run ' + fitted.id, { exact: true }).waitFor()
+      const graph = await readFile(new URL('./src/graph.local.json', import.meta.url), 'utf8').then(
+        JSON.parse,
+        (e) => {
+          if (e.code !== 'ENOENT') throw e
+        },
+      )
+      if (graph?.s07 === fitted.id) {
+        for (const seed of ['73', '101', '42']) {
+          await el('.researchSeed select').selectOption(seed)
+          for (const row of graph.records.filter((r) => String(r.seed) === seed)) {
+            const panel = el('[data-graph="' + row.source + '"]')
+            const choice = graph.selection[row.source]
+            assert.equal(
+              await panel.locator('.fitBar strong').last().innerText(),
+              choice.means.graph.mrr.toFixed(4),
+            )
+            assert.match(
+              await panel.locator('.modelFlag b').innerText(),
+              new RegExp(
+                { graph: 'GraphSAGE', xgboost: 'XGBoost', baseline: 'Nearest time|Recent team' }[
+                  choice.default
+                ],
+              ),
+            )
+            await panel.locator('summary').first().focus()
+            await p.keyboard.press('Enter')
+            const stats = panel.locator('.fitMetrics').last()
+            await stats.waitFor()
+            assert((await stats.innerText()).includes(row.scores.graph.mrr.toFixed(4)))
+            await p.keyboard.press('Enter')
+            await panel.locator('summary').last().focus()
+            await p.keyboard.press('Enter')
+            await panel.locator('svg').waitFor()
+            assert.equal(await panel.locator('tbody tr').count(), row.history.length)
+            assert.equal(
+              await panel.locator('.selectedEpoch td').nth(1).innerText(),
+              row.scores.graph.mrr.toFixed(4),
+            )
+            if (seed === '42' && row.source === 'synthetic') {
+              await panel.evaluate((n) => n.scrollIntoView({ block: 'start' }))
+              await photo(p, '../s08/graph-' + width)
+              await audit(p)
+            }
+            await p.keyboard.press('Enter')
+          }
+        }
+      } else assert.match(await el('.research').innerText(), /GraphSAGE comparison pending/)
       for (const record of fitted.records.filter(
         (r) => r.task === 'runtime' && r.state === 'complete',
       )) {

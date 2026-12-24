@@ -16,6 +16,7 @@ The following commands are a target interface for Codex to create. See README.md
 | make test | Portable, API, PostgreSQL integration and UI tests, explicit status for unavailable suites |
 | make demo | Print local URL and load the known case |
 | make generate / make train / make evaluate | Separate observed data, training and private offline scoring |
+| make graph-check / make graph / make graph-audit / make graph-replay | Check S07 masks, fit CPU GraphSAGE, audit selected rankers and repeat the experiment. See [S08](12-graphsage.md). |
 | make benchmark | Start a disposable lab comparison with a chosen run |
 | make evidence | Materialize the report bundle for a selected run |
 

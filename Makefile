@@ -79,3 +79,19 @@ salt:
 	$(RESEARCH_PYTHON) -m experiments.salt
 	$(RESEARCH_PYTHON) -m experiments.real_runtime --source salt
 	$(MAKE) train
+
+.PHONY: graph graph-check graph-audit graph-replay
+graph-check:
+	$(RESEARCH_PYTHON) -m unittest discover -s tests -p test_graph_slices.py -v
+	$(RESEARCH_PYTHON) -m unittest -v experiments.test_graph_model
+	$(RESEARCH_PYTHON) -m experiments.graph_inputs
+graph:
+	$(RESEARCH_PYTHON) -m experiments.graph_run
+	$(RESEARCH_PYTHON) -m experiments.graph_report
+	$(MAKE) graph-audit
+	$(MAKE) research-audit
+graph-audit:
+	$(RESEARCH_PYTHON) -m experiments.graph_report --audit
+	$(RESEARCH_PYTHON) -m experiments.graph_inference
+graph-replay:
+	$(RESEARCH_PYTHON) -m experiments.graph_run --replay

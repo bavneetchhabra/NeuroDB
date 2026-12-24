@@ -180,3 +180,61 @@
 .saltAccess code {
   white-space: nowrap;
 }
+
+.graphResults {
+  margin-bottom: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.graphResults > small {
+  display: block;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.graphFit .modelFlag {
+  margin: 8px 0 16px;
+}
+.graphGrid,
+.graphStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+}
+.graphStats {
+  grid-template-columns: repeat(4, 1fr);
+  padding: 14px 0;
+  margin: 8px 0;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.graphStats dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+.graphFit .epochTable {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.epochTable th,
+.epochTable td {
+  text-align: right;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.epochTable th:first-child {
+  text-align: left;
+}
+.selectedEpoch {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+@media (max-width: 740px) {
+  .graphStats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .graphFit .epochTable {
+    font-size: 12px;
+  }
+}

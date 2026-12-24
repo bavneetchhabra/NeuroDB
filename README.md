@@ -77,6 +77,19 @@ make salt
 
 Keep the token in the local login prompt. Once the files are verified, `make salt` reuses local copies. In **Research**, check SAP SALT for document and line-item counts. Expand **QueryMind · SAP SALT runtime** to compare measured prediction errors. The official SAP test data stays excluded.
 
+### S08 · GraphSAGE on CPU
+
+After publishing S07, use the same research environment. This command sequence checks the frozen candidates, trains six small PyTorch Geometric networks, validates the selected models, rebuilds Research and repeats training to check reproducibility.
+
+```sh
+.venv-research/bin/python -m pip install -r experiments/graph-requirements.txt
+make graph-check
+make graph
+make graph-replay
+```
+
+For an existing run, use `make graph-audit` to verify saved models and `make research-audit` to rebuild the UI. Open **Research**, select seed 73, then expand **Validation metrics** and **GraphSAGE epoch history**. Each bar compares one method across three seeds. Details show the chosen seed. The offline defaults are GraphSAGE for synthetic receipts and XGBoost for F1 constructors. The live report retains its advisory S07 scorer. See [the S08 measurements and reproduction guide](docs/12-graphsage.md) for the full protocol, model paths and limitations.
+
 ### Approve and restore a change in S05
 
 For an existing S04 installation, run `python3 infra/setup.py && make web && make demo`. Setup appends missing credentials and preserves existing passwords. Migration 0004 gives a separate login permission to append decisions and move the head. The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN authorizes QueryMind trials. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
