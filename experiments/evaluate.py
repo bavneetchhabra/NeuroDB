@@ -157,6 +157,9 @@ def open_once(root):
 
 
 def run():
+    # Resolve the scorer before any inference or single-use label access.
+    from .results import finish
+
     os.umask(0o077)
     subprocess.run(["make", "graph-audit"], check=True)
     fixed, sha = protocol()
@@ -196,8 +199,6 @@ def run():
         if not (root / "sealed-log.json").exists():
             open_once(root)
         save(root / "opened.json", files(root))
-    from .results import finish
-
     finish(root)
     atomic(ROOT / "latest", root.name.encode())
 

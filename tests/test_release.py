@@ -1,9 +1,12 @@
 import unittest
-
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zipfile import ZipFile
 
 from experiments.evaluate import source_revision
+from infra import release
 from infra.release import check, local_secrets
 
 
@@ -16,6 +19,27 @@ class Release(unittest.TestCase):
             (root / "REVISION").write_text("wrong")
             with self.assertRaises(ValueError):
                 source_revision(root)
+
+    def test_incomplete_evaluation_cannot_be_packaged(self):
+        archive = BytesIO()
+        # Simulate an archive that lost the scoring step during packaging.
+        with ZipFile(archive, "w") as z:
+            sources = {
+                p.relative_to(release.ROOT).as_posix()
+                for p in (release.ROOT / "experiments").glob("*.py")
+            }
+            for name in sorted(release.ALLOW_JSON | release.SPECIAL | sources):
+                if name != "experiments/results.py":
+                    z.writestr("NeuroDB/" + name, (release.ROOT / name).read_bytes())
+        with TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
+            with patch.object(
+                release.subprocess,
+                "check_output",
+                side_effect=[b"", b"a" * 40, archive.getvalue()],
+            ):
+                with self.assertRaisesRegex(ValueError, r"experiments/results\.py"):
+                    release.build()
+            self.assertFalse((Path(tmp) / "artifacts").exists())
 
     def test_excludes_local_and_generated_files(self):
         for name in [

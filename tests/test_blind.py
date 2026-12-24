@@ -5,10 +5,12 @@ from io import StringIO
 from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
+import sys
 import unittest
+from unittest.mock import patch
 
 from apps.api.neurodb.decision import questions
-from experiments import blind
+from experiments import blind, evaluate
 from experiments.controls import blind_case
 from experiments.export import measurements, verify_files
 from experiments.results import compare, score, audit_runtime
@@ -24,6 +26,61 @@ def example(kind, seed=814):
 
 
 class Blind(unittest.TestCase):
+    def test_missing_scorer_stops_before_audit_or_label_access(self):
+        with (
+            patch.dict(sys.modules, {"experiments.results": None}),
+            patch.object(evaluate.os, "umask"),
+            patch.object(evaluate.subprocess, "run") as audit,
+            patch.object(
+                evaluate, "protocol", side_effect=AssertionError("started evaluation")
+            ),
+            patch.object(evaluate, "open_once") as read_labels,
+        ):
+            with self.assertRaisesRegex(ModuleNotFoundError, r"experiments\.results"):
+                evaluate.run()
+            audit.assert_not_called()
+            read_labels.assert_not_called()
+
+    def test_interrupted_scoring_resumes_from_sealed_log(self):
+        data, truth, _, ranks = example("collision")
+        fixed = {"id": "sample"}
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(evaluate, "ROOT", Path(tmp)),
+            patch.object(evaluate.os, "umask"),
+            patch.object(evaluate.subprocess, "run") as worker,
+            patch.object(evaluate, "protocol", return_value=(fixed, "test-digest")),
+            patch.object(evaluate, "open_once", side_effect=AssertionError("reopened")),
+        ):
+            run = Path(tmp) / "runs" / "20261224T000000Z-1234abcd"
+            run.mkdir(parents=True)
+            (Path(tmp) / "run-sample").write_text(run.name)
+            evaluate.save(run / "manifest.json", {"selection_sha256": "test-digest"})
+            evaluate.save(run / "selection.json", fixed)
+            case = dict(data=data, truth=truth, ranks=ranks, rank_ms=0)
+            evaluate.save(run / "sealed-log.json", {"jobs": [], "cases": [case]})
+            evaluate.save(run / "opened.json", evaluate.files(run))
+            before = evaluate.files(run)
+
+            evaluate.run()
+
+            worker.assert_called_once_with(["make", "graph-audit"], check=True)
+            self.assertEqual((Path(tmp) / "latest").read_text(), run.name)
+            self.assertTrue((run / "complete.json").is_file())
+            (row,) = evaluate.load(run / "cases.json")
+            self.assertEqual(row["status"], "eligible")
+            self.assertCountEqual(
+                [(r["policy"], r["budget"], r["repeat"]) for r in row["results"]],
+                [
+                    (method, budget, repeat)
+                    for method in ("random", "largest", "margin", "guaranteed")
+                    for budget in (0, 1, 3)
+                    for repeat in range(10 if method == "random" else 1)
+                ],
+            )
+            for name, checksum in before.items():
+                self.assertEqual(evaluate.digest(run / name), checksum)
+
     def test_unseen_and_reproducible(self):
         fresh = list(blind.fresh_cases())
         self.assertEqual(fresh, list(blind.fresh_cases()))

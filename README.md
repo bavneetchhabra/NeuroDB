@@ -98,7 +98,7 @@ For an existing run, use `make graph-audit` to verify saved models and `make res
 
 ### S09 · Blind results and export
 
-After publishing S08, run `make evaluate`. It audits the frozen selection first, scores the observed inputs and opens the test labels once. Use `make evidence` for subsequent report builds. Both commands audit the production web bundle. See [S09 methods, results and limitations](docs/13-blind-evidence.md).
+After publishing S08, run `make evaluate`. It loads the scorer, audits the frozen selection, scores the observed inputs and opens the test labels once. Use `make evidence` for subsequent report builds. For an interrupted first run, preserve the original selection and sealed ledger and follow the [recovery steps](docs/13-blind-evidence.md#reproduce-or-audit). Both commands audit the production web bundle. See [S09 methods, results and limitations](docs/13-blind-evidence.md).
 
 Open **Research → Blind evaluation**. Change the budget from one check to three, inspect **Two possible worlds** and expand **Held-out results by source**. Open the printable report to save a PDF, or download JSON and the measurements CSV. Files live in the ignored `artifacts/s09/runs/<id>/report/` directory. `make browser` also saves the PDF in `artifacts/s09/`. The report requires the verified research artifacts. The teaching demo works without them.
 

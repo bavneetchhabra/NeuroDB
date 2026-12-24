@@ -62,6 +62,18 @@ SPECIAL = {
     "experiments/salt-requirements.txt",
     "experiments/report.css",
 }
+# These offline modules are not needed to boot the classroom application.
+# Verify that the scoring and reporting stages also ship in a clean release.
+EVIDENCE_MODULES = {
+    "experiments/__init__.py",
+    "experiments/blind.py",
+    "experiments/evaluate.py",
+    "experiments/evidence.py",
+    "experiments/export.py",
+    "experiments/heldout.py",
+    "experiments/report_html.py",
+    "experiments/results.py",
+}
 PRIVATE = {
     ".env",
     "private_truth",
@@ -163,8 +175,9 @@ def build():
             else:
                 check(name, z.read(entry), secrets)
             checked.add(name)
-    if not ALLOW_JSON | SPECIAL <= checked:
-        raise ValueError("Incomplete release")
+    missing = (ALLOW_JSON | SPECIAL | EVIDENCE_MODULES) - checked
+    if missing:
+        raise ValueError("Incomplete release, missing " + ", ".join(sorted(missing)))
     output = ROOT / "artifacts/s10"
     output.mkdir(parents=True, exist_ok=True)
     path = output / f"NeuroDB-{commit[:8]}-source.zip"
