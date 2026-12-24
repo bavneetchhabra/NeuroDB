@@ -203,7 +203,7 @@ export function Training({ seed }: { seed: string }) {
           <p className="fitId">Run {report.id}</p>
           <p>
             Compare methods within each task. Amount stress multiplies 1% of values by ten. Constructor
-            links use earlier races only. The test set stays sealed.
+            links use earlier races only. These scores use validation data only.
           </p>
           {report.records
             .filter((r) => r.seed === Number(seed || 42) || r.task === 'runtime')

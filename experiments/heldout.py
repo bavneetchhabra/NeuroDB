@@ -214,6 +214,13 @@ def predict(root, protocol):
                 )
             )
         for src in ("synthetic", "olist", "rel-f1", "salt"):
+            if not any(
+                r["task"] == "runtime"
+                and r["source"] == src
+                and r["state"] == "complete"
+                for r in records
+            ):
+                continue
             start = perf_counter()
             outputs.append(
                 dict(

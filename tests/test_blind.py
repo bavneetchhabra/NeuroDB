@@ -11,7 +11,7 @@ from apps.api.neurodb.decision import questions
 from experiments import blind
 from experiments.controls import blind_case
 from experiments.export import measurements, verify_files
-from experiments.results import compare, score
+from experiments.results import compare, score, audit_runtime
 
 
 def example(kind, seed=814):
@@ -166,6 +166,10 @@ class Blind(unittest.TestCase):
         rows = list(DictReader(StringIO(measurements(report).decode())))
         self.assertEqual([int(r["value"]) for r in rows], blind.interval(case))
         self.assertEqual({r["unit"] for r in rows}, {"INR paise"})
+
+    def test_missing_reserved_groups_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Missing reserved pair"):
+            audit_runtime([dict(task="runtime", source="synthetic", rows=[])])
 
     def test_t26_tamper_or_extra_files_are_rejected(self):
         with TemporaryDirectory() as tmp:

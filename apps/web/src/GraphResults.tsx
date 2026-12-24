@@ -184,7 +184,7 @@ export function GraphResults({ run, seed }: { run: string; seed: number }) {
         Each task uses the same candidates for all three methods. Mean reciprocal rank (MRR) rewards
         putting the correct answer near the top. Missing answers score zero.
       </p>
-      <small>Offline selection · {data.id} · Held-out results sealed</small>
+      <small>Offline selection · {data.id} · Validation only</small>
       {data.records
         .filter((r) => r.seed === seed)
         .map((r) => (

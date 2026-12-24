@@ -5,11 +5,12 @@ import os
 from time import monotonic
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from .proof import analyze, world
+from .benchmarks import Job, lookup
+from .proof import analyze, world, RULES
 from .ranking import candidate_scores, load_ranker
 from .quality import Order, Payment
 from .reports import ReportError, Run
@@ -207,6 +208,57 @@ def page(run_id, proof, limit, offset):
     )
 
 
+class Evidence(BaseModel):
+    model_config = {"extra": "forbid"}
+    run: Run
+    findings: list[Finding]
+    jobs: list[Job]
+    engine_revision: str
+    assumptions: list[str]
+
+
+def read_findings(db, run_id, limit, offset):
+    rows = db.execute(
+        text(
+            """
+        SELECT f.id, f.payment_id, f.kind, f.evidence, c.order_id, c.rank_score, c.reasons, o.city AS source_city
+        FROM (SELECT * FROM finding WHERE run_id=:id
+              ORDER BY payment_id, kind LIMIT :limit OFFSET :offset) f
+        JOIN report_run u ON u.id=f.run_id
+        LEFT JOIN store_order o ON o.dataset_id=u.dataset_id
+          AND o.order_id=f.evidence->>'effective_order_id'
+        LEFT JOIN candidate c ON c.finding_id=f.id
+        ORDER BY f.payment_id,f.kind,c.order_id
+    """
+        ),
+        dict(id=run_id, limit=limit, offset=offset),
+    )
+    results = {}
+    for row in rows:
+        if row.id not in results:
+            results[row.id] = Finding(
+                id=row.id,
+                payment_id=row.payment_id,
+                kind=row.kind,
+                evidence={
+                    k: v for k, v in row.evidence.items() if k != "order_details"
+                },
+                candidates=[],
+            )
+            if row.source_city is not None:
+                results[row.id].evidence["source_city"] = row.source_city
+        if row.order_id is not None:
+            results[row.id].candidates.append(
+                Candidate(
+                    order_id=row.order_id,
+                    reasons=row.reasons,
+                    rank_score=row.rank_score,
+                    **row.evidence["order_details"][row.order_id],
+                )
+            )
+    return list(results.values())
+
+
 def routes(engine):
     router = APIRouter(prefix="/api/v1/runs/{run_id}")
 
@@ -242,46 +294,34 @@ def routes(engine):
     ) -> list[Finding]:
         with engine.connect() as db:
             saved(db, run_id)
-            rows = db.execute(
-                text(
-                    """
-                SELECT f.id, f.payment_id, f.kind, f.evidence, c.order_id, c.rank_score, c.reasons, o.city AS source_city
-                FROM (SELECT * FROM finding WHERE run_id=:id
-                      ORDER BY payment_id, kind LIMIT :limit OFFSET :offset) f
-                JOIN report_run u ON u.id=f.run_id
-                LEFT JOIN store_order o ON o.dataset_id=u.dataset_id
-                  AND o.order_id=f.evidence->>'effective_order_id'
-                LEFT JOIN candidate c ON c.finding_id=f.id
-                ORDER BY f.payment_id,f.kind,c.order_id
-            """
-                ),
-                dict(id=run_id, limit=limit, offset=offset),
-            )
-            results = {}
-            for row in rows:
-                if row.id not in results:
-                    results[row.id] = Finding(
-                        id=row.id,
-                        payment_id=row.payment_id,
-                        kind=row.kind,
-                        evidence={
-                            k: v
-                            for k, v in row.evidence.items()
-                            if k != "order_details"
-                        },
-                        candidates=[],
-                    )
-                    if row.source_city is not None:
-                        results[row.id].evidence["source_city"] = row.source_city
-                if row.order_id is not None:
-                    results[row.id].candidates.append(
-                        Candidate(
-                            order_id=row.order_id,
-                            reasons=row.reasons,
-                            rank_score=row.rank_score,
-                            **row.evidence["order_details"][row.order_id],
-                        )
-                    )
-            return list(results.values())
+            return read_findings(db, run_id, limit, offset)
+
+    @router.get(
+        "/evidence", operation_id="exportEvidence", response_model_exclude_none=True
+    )
+    def export(run_id: UUID, response: Response) -> Evidence:
+        with engine.connect().execution_options(
+            isolation_level="REPEATABLE READ"
+        ) as db:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+            run, proof = saved(db, run_id, required=False)
+            findings = read_findings(db, run_id, None, 0)
+            keys = db.scalars(
+                text("SELECT id FROM bench_job WHERE run_id=:id ORDER BY id"),
+                dict(id=run_id),
+            ).all()
+            jobs = [lookup(db, key) for key in keys]
+        response.headers["Content-Disposition"] = (
+            f'attachment; filename="neurodb-{run_id}.json"'
+        )
+        return Evidence(
+            run=run,
+            findings=findings,
+            jobs=jobs,
+            engine_revision=proof["rules_version"] if proof else VERSION,
+            assumptions=(run.conditional or {}).get(
+                "assumptions", RULES if proof else []
+            ),
+        )
 
     return router

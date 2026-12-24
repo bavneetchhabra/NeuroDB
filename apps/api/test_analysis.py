@@ -28,6 +28,12 @@ def check_analysis(test, client, reader, key, other):
 
     path = create()
     url = path + "/scenarios"
+    raw = client.get(path + "/evidence").json()
+    test.assertEqual(raw["run"]["state"], "observed_only")
+    test.assertEqual(raw["findings"], [])
+    test.assertEqual(
+        client.get("/api/v1/runs/" + str(uuid4()) + "/evidence").status_code, 404
+    )
     test.assertEqual(client.get(url).status_code, 409)
     test.assertEqual(
         client.get("/api/v1/runs/" + str(uuid4()) + "/findings").status_code, 404
@@ -59,6 +65,16 @@ def check_analysis(test, client, reader, key, other):
     test.assertEqual(client.get(url + "?limit=101").status_code, 422)
     test.assertEqual(client.get(path).json()["conditional"], a["conditional"])
     findings = client.get(path + "/findings").json()
+    response = client.get(path + "/evidence")
+    test.assertIn("attachment", response.headers["content-disposition"])
+    bundle = response.json()
+    test.assertEqual(bundle["run"], client.get(path).json())
+    test.assertEqual(bundle["engine_revision"], a["rules_version"])
+    test.assertEqual(bundle["findings"], findings)
+    test.assertEqual(bundle["jobs"], [])
+    test.assertEqual(bundle["assumptions"], a["conditional"]["assumptions"])
+    test.assertNotIn("answers", response.text)
+    print("T26 pinned run, amounts, assumptions, versions and findings exported")
     test.assertEqual(
         [(f["payment_id"], f["kind"]) for f in findings],
         [("P2", "missing_link"), ("P3", "missing_link"), ("P5", "exact_retry")],

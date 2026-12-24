@@ -11,13 +11,13 @@ def check_reports(test, client, owner, reader, key, other):
     path = "/api/v1/runs"
     spec = json.loads(Path("/contracts/openapi.json").read_text())
     actual = client.get("/openapi.json").json()
-    for route in ["/runs", "/runs/{run_id}"]:
+    for route in ["/runs", "/runs/{run_id}", "/runs/{run_id}/evidence"]:
         for method, operation in spec["paths"][route].items():
             live = actual["paths"]["/api/v1" + route][method]
             test.assertEqual(live["operationId"], operation["operationId"])
             status = "201" if method == "post" else "200"
             test.assertEqual(live["responses"][status]["content"], operation["responses"][status]["content"])
-    for name in ("NewRun", "Run", "Catalog"):
+    for name in ("NewRun", "Run", "Catalog", "Evidence"):
         expected = spec["components"]["schemas"][name]
         live = actual["components"]["schemas"][name]
         test.assertEqual(set(expected["required"]), set(live["required"]))

@@ -90,6 +90,14 @@ make graph-replay
 
 For an existing run, use `make graph-audit` to verify saved models and `make research-audit` to rebuild the UI. Open **Research**, select seed 73, then expand **Validation metrics** and **GraphSAGE epoch history**. Each bar compares one method across three seeds. Details show the chosen seed. The offline defaults are GraphSAGE for synthetic receipts and XGBoost for F1 constructors. The live report retains its advisory S07 scorer. See [the S08 measurements and reproduction guide](docs/12-graphsage.md) for the full protocol, model paths and limitations.
 
+### S09 · Blind results and export
+
+After publishing S08, run `make evaluate`. It audits the frozen selection first, scores the observed inputs and opens the test labels once. Use `make evidence` for subsequent report builds. Both commands audit the production web bundle. See [S09 methods, results and limitations](docs/13-blind-evidence.md).
+
+Open **Research → Blind evaluation**. Change the budget from one check to three, inspect **Two possible worlds** and expand **Held-out results by source**. Open the printable report to save a PDF, or download JSON and the measurements CSV. Files live in the ignored `artifacts/s09/runs/<id>/report/` directory. `make browser` also saves the PDF in `artifacts/s09/`. The report requires the verified research artifacts. The teaching demo works without them.
+
+For a specific SQL run choose **City total → Analyze payments → Download run evidence**. This separate snapshot contains the pinned query, findings, benchmark jobs, versions, assumptions and integer paise. It does not contain blind answers. Keep run exports local because they contain record-level evidence.
+
 ### Approve and restore a change in S05
 
 For an existing S04 installation, run `python3 infra/setup.py && make web && make demo`. Setup appends missing credentials and preserves existing passwords. Migration 0004 gives a separate login permission to append decisions and move the head. The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN authorizes QueryMind trials. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
@@ -168,6 +176,9 @@ Use the next message in [CODEX_PROMPTS.md](CODEX_PROMPTS.md) when its prerequisi
 | [08 · Presentation](docs/08-presentation.md) | Demo script, interview notes, sources and next features |
 | [09 · Liquid glass](docs/09-ui.md) | Visual reference, interaction requirements and screenshot checks |
 | [10 · Dataset integration](docs/10-datasets.md) | S06.5 sources, licenses, sample sizes and split audits |
+| [11 · Baselines](docs/11-baselines.md) | Training and validation |
+| [12 · GraphSAGE](docs/12-graphsage.md) | Graph construction and selection |
+| [13 · Blind evaluation](docs/13-blind-evidence.md) | Matched results, negative findings and exports |
 | [SQL sketch](contracts/schema.sql) | Proposed PostgreSQL schema for migrations |
 | [Queries](contracts/queries.sql) | Fixed query catalog with named parameters |
 | [OpenAPI](contracts/openapi.json) | Proposed HTTP routes and request/response models |

@@ -98,3 +98,9 @@ On report creation, model_versions.pair_ranker pins the local score bundle finge
 The solver builds its proof first. Scoring reads that proof without changing candidates or feasibility. If the artifact is absent, invalid or changed since the report was created, new analysis uses the rules alone. Scores already saved with a run remain immutable. The browser shows a visible fallback badge.
 
 Research reads an optional build-time aggregate in models.local.json. It exposes fit identifiers, seeds, task and source, counts, fit duration, validation measures and training loss curves. The application can run without this file, XGBoost, scikit-learn or the offline research projections.
+
+### S09 evidence
+
+GET /api/v1/runs/{run_id}/evidence returns the contracted Evidence attachment from a single read-only repeatable-read transaction. It includes the pinned Run, all findings and candidates, only that run’s benchmark jobs at export time, engine revision and assumptions. Amounts use integer paise. Before analysis the findings and assumptions are empty. Missing runs return 404. Export never starts analysis, reveals a hidden receipt or changes review state.
+
+The [Research bundle](13-blind-evidence.md) is separate. Only aggregate evidence and an independent teaching example reach the static site. JSON records source revisions, per-seed measurements, versioned selection, model summaries and units. The measurements CSV uses the contracts/experiments.csv header. Browser print uses the self-contained HTML.

@@ -1,3 +1,4 @@
+import { checkEvidence, checkRunExport } from './evidence-checks.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
@@ -387,6 +388,7 @@ try {
     } else assert.match(await el('.research').innerText(), /No training runs published/)
     await photo(p, 'research-' + width)
     await audit(p)
+    await checkEvidence(p, width, photo, audit)
     await click('.research button')
     await result('₹10,000')
     await el('#reports').evaluate((n) => n.scrollIntoView())
@@ -402,6 +404,7 @@ try {
     await el('.proof h3').waitFor()
     assert.equal(await el('.proof h3').innerText(), '₹11,000 – ₹11,600')
     assert.equal(await el('.finding').count(), 3)
+    await checkRunExport(p)
     assert.equal(await el('.branches li').count(), 4)
     if ((await el('.modelFlag').innerText()).includes('XGBoost')) {
       assert.equal(await el('.branches li').filter({ hasText: 'Model rank' }).count(), 4)

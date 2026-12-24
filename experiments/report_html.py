@@ -156,6 +156,10 @@ def render(d):
     sources = "".join(
         f"<li>{SOURCE[k]} · {escape(str(v))}</li>" for k, v in d["sources"].items()
     )
+    unavailable = " ".join(
+        f"{SOURCE[r['source']]} runtime pending. {r['reason']}."
+        for r in d["unavailable"]
+    )
     css = Path(__file__).with_name("report.css").read_text()
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -197,6 +201,6 @@ def render(d):
     Of {len(trials)} paired trials, {sum(t['gain_pct']>0 for t in trials)} were faster with an index and {sum(t['gain_pct']<0 for t in trials)} slower.
     This measures physical tuning separately from the correctness of payment links.</p>
     <h2>Provenance and limits</h2><ul>{sources}</ul>
-    <p>Only training projections supplied real workload inputs. SALT contributed runtime data only. Olist and F1 lack compatible city receipt labels. No claim of generalization to unseen merchants, other machines or independent publisher test sets.</p>
+    <p>Only training projections supplied real workload inputs. SALT is eligible for runtime data only. {unavailable} Olist and F1 lack compatible city receipt labels. No claim of generalization to unseen merchants, other machines or independent publisher test sets.</p>
     <aside>Baselines {d['selection']['s07']} · GraphSAGE {d['selection']['id']}<br>{escape(d['hardware'])} · {escape(d['recorded_utc'])}<br>Base {escape(d['commit'])}<br>Selection SHA-256 {escape(d['selection_sha256'])}</aside>
     </section></main></html>"""

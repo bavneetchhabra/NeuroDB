@@ -111,7 +111,10 @@ def check_challenge(test, client, reader, path, create, other, golden):
             client.post(url, json=dict(mode="demo", **body)).status_code, 422
         )
     blind = url + "?seed=81"
-    items = client.get(blind).json()["choices"]
+    packet = client.get(blind).json()
+    test.assertEqual(set(packet), set(before))
+    test.assertNotIn("answers", client.get(path + "/evidence").text)
+    items = packet["choices"]
     test.assertEqual(len(items), 4)
     test.assertTrue(all(set(p) == {"payment_id", "amount_paise"} for p in items))
     test.assertNotEqual(items, client.get(url + "?seed=82").json()["choices"])
@@ -120,6 +123,9 @@ def check_challenge(test, client, reader, path, create, other, golden):
     test.assertEqual(client.get(url).json(), before)
     test.assertEqual(client.get(fresh).json()["state"], "observed_only")
     test.assertEqual(snapshot(), original)
+    print(
+        "T25 blind choice, export and reveal leave approval and source tables unchanged"
+    )
     spec = json.loads(Path("/contracts/openapi.json").read_text())
     actual = client.get("/openapi.json").json()
     endpoint = "/runs/{run_id}/challenge"

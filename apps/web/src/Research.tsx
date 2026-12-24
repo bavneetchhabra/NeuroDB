@@ -1,3 +1,4 @@
+import { Evidence } from './Evidence'
 import { Training } from './Training'
 import { useEffect, useRef, useState } from 'react'
 import sources from '../../../experiments/sources.json'
@@ -145,6 +146,7 @@ export function Research({ back }: { back: () => void }) {
           <b>{published ? published.fixture + ' payments' : 'Teaching only'}</b>
         </div>
       </section>
+      <Evidence />
       <Training seed={seed} />
       <button className="link" onClick={back}>
         ← Back to report

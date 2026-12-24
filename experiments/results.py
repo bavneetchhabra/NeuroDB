@@ -141,6 +141,32 @@ def compare(records):
     return sorted(rows, key=lambda r: (r["task"], r["source"], r["model"]))
 
 
+def audit_runtime(jobs):
+    from . import runtime, real_runtime
+
+    seen = set()
+    for job in jobs:
+        if job["task"] != "runtime":
+            continue
+        src = job["source"]
+        base = runtime.ROOT if src == "synthetic" else real_runtime.ROOT / src
+        grid = runtime.grid() if src == "synthetic" else real_runtime.grid(src)
+        expected = {k for k, v in grid.items() if v[0] == "reserved"}
+        if Counter(r["group"] for r in job["rows"]) != {k: 2 for k in expected}:
+            raise ValueError("Missing reserved pair")
+        for row in job["rows"]:
+            key = row["group"]
+            side = "a" if row["variant"] == "baseline" else "b"
+            path = base / str(job["seed"]) / (key + ".json")
+            if (
+                (path, side) in seen
+                or row["evidence"] != digest(path)
+                or row["median_ms"] != load(path)["reads"][side]["median_ms"]
+            ):
+                raise ValueError("Reserved trial differs from the PostgreSQL log")
+            seen.add((path, side))
+
+
 def aggregate(root):
     from .evaluate import protocol
 
@@ -157,6 +183,7 @@ def aggregate(root):
     ):
         raise ValueError("Stale evidence")
     ledger = load(root / "sealed-log.json")
+    audit_runtime(ledger["jobs"])
     cases = load(root / "cases.json")
     # Replay all decisions without regenerating answers or measuring new latencies.
     for item, logged in zip(ledger["cases"], cases, strict=True):
@@ -181,6 +208,11 @@ def aggregate(root):
     evidence = blind.worlds(blind.solve(illustration), illustration["city"])
     graph = load(WEB / "graph.local.json")
     fitted = published()
+    missing = [
+        {"source": s, "task": "runtime", "reason": "No complete measured S07 model"}
+        for s in ("synthetic", "olist", "rel-f1", "salt")
+        if not any(r["task"] == "runtime" and r["source"] == s for r in records)
+    ]
     cards = [
         {
             k: r[k]
@@ -191,6 +223,9 @@ def aggregate(root):
                 "train",
                 "validation",
                 "state",
+                "steps",
+                "seconds",
+                "scores",
                 "history",
             )
             if k in r
@@ -216,6 +251,7 @@ def aggregate(root):
         random_repeats=blind.REPEATS,
         ablation="Identical guaranteed choices and intervals with model scores removed.",
         evidence=evidence,
+        unavailable=missing,
         records=records,
         comparison=compare(records),
         training=dict(

@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S09 blind evaluation and evidence. Read [S08](docs/12-graphsage.md), run `make graph-audit` and use the frozen choices before opening any held-out labels. The authorized SAP SALT training files are verified locally and support the QueryMind runtime comparison.
+**Next target** S10 release rehearsal and end-to-end audit. The [S09 evaluation](docs/13-blind-evidence.md) is complete. Use the existing evidence ledger and leave the selection and test partitions fixed.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -16,7 +16,7 @@
 | S06.5 | Real and synthetic dataset integration | Verified for available cohorts | T31–T35, three seeds and six original projection trials. SALT verified separately for QueryMind. rel-salt excluded. |
 | S07 | ML baselines | Verified locally on validation | T22–T24, 19 fits, 168 synthetic and 468 real-source jobs, exact replay |
 | S08 | GraphSAGE | Verified locally on validation | Six CPU fits, exact replay, 488 validation queries, frozen per-task defaults |
-| S09 | Evidence report | Planned | experiment bundle |
+| S09 | Evidence report | Verified locally | 240 cases, 117 scored, 120 reserved medians, T25–T26 and print export |
 | S10 | Release | Planned | independent setup rehearsal |
 
 ## Instructions for resuming development
@@ -164,3 +164,11 @@ S08 should reuse the published ranking directories' candidates.json files, obser
 - The four-query learning diagnostic initially failed with dropout enabled. The diagnostic now runs without dropout and discards its network before training. All six passed. Actual training used 20% dropout. The first combined inference audit crashed on this Mac. Separate native XGBoost inference resolved the crash. All six checkpoint replays and shuffled-key checks passed. PyG 2.7.0 emits a PyTorch JIT deprecation warning with torch 2.15.0. Training and replay completed.
 - Passed 67 portable tests (including five S08 tests), three additional PyG tests, seven PostgreSQL tests, Ruff, TypeScript/Vite, the Research evidence audit and Chrome at 1440×900, 768×1024 and 390×844. Screenshots are `artifacts/s08/graph-<width>.jpg`. Run logs include `train.log`, `replay.log`, `audit-final.log`, `check-final.log`, `research-final.log`, `backend-final.log` and `browser-final.log` under `artifacts/s08/`. Docker was initially stopped. Restored the stopped state after verification and checked ports 8000 and 8007.
 - To demonstrate, start Docker and use `make demo`, open Research and choose seed 73. Expand validation metrics and epoch history, then compare seed 101. S09 should use the frozen selection and load the exact S07 and S08 checkpoints before its one-time evaluation. Held-out scores remain sealed.
+
+### 2026-12-24 · S09 blind evaluation and evidence
+
+- Verified make graph-audit and the published selection before opening labels. S09 run 20261224T050339Z-8d473cd3 retains GraphSAGE for receipts and XGBoost for F1. The recent-team baseline edged XGBoost on the F1 test set. The [full results](docs/13-blind-evidence.md) separate source-specific accuracy, matched amount stress and 60 genuine PostgreSQL timing pairs. Ten indexed reads were slower.
+- Added experiments/blind.py, heldout.py, evaluate.py, results.py, export.py and the HTML renderer, the read-only run evidence route, Research controls and tests. The private cases, exclusions, predictions and selection live in artifacts/s09/runs/20261224T050339Z-8d473cd3/. The report subfolder contains HTML, CSV and JSON. The PDF, test logs and screenshots live under artifacts/s09/. No raw rows or held-out answers were published.
+- Of 120 frozen and 120 fresh cases, 99 began exact and 24 were infeasible. Of 117 ambiguous cases, guaranteed one-check mean reduction was 70.85% versus random 51.46%, largest 45.21% and score gap 56.69%. Three-check guaranteed reduction reached 79.49% because 24 collisions had no guaranteed first move. All scored intervals contained the true city total. Zero width and containment together establish correct exact totals under these assumptions.
+- Verified make test (76 portable and seven database tests), make evaluate, make evidence, make research-audit, Ruff and make browser. T25 preserved choice secrecy and review state. T26 matched amounts, assumptions, versions, completed benchmark jobs and all Research summaries against logs. The initial audit caught a private manifest identifier. Public metadata now omits the file manifest. Fixed mobile overflow and paginated the report to four A4 pages. Chrome passed keyboard, lens, all six themes and dashboard checks at 1440×900, 768×1024 and 390×844.
+- Demo in Research by changing the receipt budget, opening both worlds and switching held-out tasks. Use the printable report or download CSV and JSON. The teaching SQL run has a separate evidence download. Next, complete S10 on an isolated clean checkout and verify release contents.

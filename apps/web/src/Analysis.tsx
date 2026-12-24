@@ -231,6 +231,9 @@ function Breakdown({
         <strong>Conditional preview · v{run.request.version_no}</strong>
         <span>{proof.rules_version} · Source unchanged</span>
       </div>
+      <a className="evidenceLink" href={'/api/v1/runs/' + run.id + '/evidence'} download>
+        Download run evidence · JSON
+      </a>
       {!summary ? (
         <div role="status">
           <h3>{proof.state === 'too_large' ? 'Search limit reached' : 'Needs manual review'}</h3>

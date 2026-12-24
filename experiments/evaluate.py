@@ -49,7 +49,10 @@ def prepare(root, fixed, sha):
             sources[src] = manifest["version"]
     from .real_runtime import source_info
 
-    sources["salt"] = source_info("salt", 42)[1]["source_revision"]
+    if any(
+        r["source"] == "salt" and r["state"] == "complete" for r in report["records"]
+    ):
+        sources["salt"] = source_info("salt", 42)[1]["source_revision"]
     actual = files(CONTROLS)
     controls = actual.pop("manifest.json")
     if actual != load(CONTROLS / "manifest.json")["files"]:
@@ -146,6 +149,10 @@ def run():
     path = ROOT / "runs"
     path.mkdir(parents=True, exist_ok=True)
     pointer = ROOT / ("run-" + fixed["id"])
+    if not pointer.exists() and any(ROOT.glob("run-*")):
+        raise ValueError(
+            "This test set was already opened for another selection. Restore the original S08 publication and use make evidence."
+        )
     if pointer.exists():
         root = path / checked_id(pointer.read_text().strip())
     else:

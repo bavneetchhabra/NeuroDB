@@ -74,3 +74,5 @@ Fit time covers optimization, validation and checkpoint writes. Each fit runs in
 - The S07 input is `artifacts/s07/runs/<s07-id>/ranking-<source>-<seed>/candidates.json`. The S08 root is `artifacts/s08/runs/<graph-id>/`. Preserve `preflight.json`, `selection.json` and `metrics-v1.json` there.
 - Each `<source>-<seed>/` folder contains `weights.pt`, `epochs.json`, `validation-logits.json`, `inference-ms.json`, `result.json` with candidate-size breakdowns, and `MODEL_CARD.md`. Research receives a separate aggregate export in ignored `apps/web/src/graph.local.json`. No weights or individual predictions enter the web bundle.
 - Open Research, select seed 73 and scroll to GraphSAGE comparison. The bars show the three-seed decision. Expand Validation metrics for the chosen seed, then GraphSAGE epoch history. The dot and checked table row mark the chosen epoch. Switch to seed 101 to see where GraphSAGE lost on receipts. Return to the report to see that evidence and approval still use the existing rule constraints.
+
+The [S09 evaluation](13-blind-evidence.md) now reports the held-out results for this frozen selection. Keep these metrics out of training and selection.
