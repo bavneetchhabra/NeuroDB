@@ -95,3 +95,11 @@ graph-audit:
 	$(RESEARCH_PYTHON) -m experiments.graph_inference
 graph-replay:
 	$(RESEARCH_PYTHON) -m experiments.graph_run --replay
+
+.PHONY: evaluate evidence
+evaluate:
+	$(RESEARCH_PYTHON) -m experiments.evaluate
+	$(MAKE) evidence
+evidence:
+	$(RESEARCH_PYTHON) -m experiments.export
+	$(MAKE) research-audit

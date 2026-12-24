@@ -84,6 +84,9 @@ def audit_bundle(web, profiles):
                 audit()
             else:
                 print("S08 comparison pending for new S07 inputs")
+    from .export import audit_exports
+
+    allowed_csv = audit_exports(web)
     dist = web / "dist"
     files = [p for p in dist.rglob("*") if p.is_file()]
     if not files or not (dist / "index.html").exists():
@@ -109,9 +112,10 @@ def audit_bundle(web, profiles):
     text = "\n".join(
         p.read_text() for p in files if p.suffix in (".html", ".js", ".css", ".json")
     )
-    if any(p.suffix in (".csv", ".parquet", ".jsonl", ".zip") for p in files) or any(
-        k in text for k in forbidden
-    ):
+    if any(
+        p.suffix in (".csv", ".parquet", ".jsonl", ".zip") and p not in allowed_csv
+        for p in files
+    ) or any(k in text for k in forbidden):
         raise ValueError("Research records or private paths in the web bundle")
     # Detect accidental inclusion of any observed opaque synthetic key, including in minified JS.
     ids = set(re.findall(r"(?<![a-f0-9])[a-f0-9]{24}(?![a-f0-9])", text))

@@ -29,3 +29,7 @@ private_truth/
 
 # S08 offline aggregate metrics
 /apps/web/src/graph.local.json
+
+# S09 audited local evidence
+/apps/web/src/evidence.local.json
+/apps/web/public/evidence/
