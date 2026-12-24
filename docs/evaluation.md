@@ -1,4 +1,4 @@
-# S09 · Blind evaluation and evidence
+# Held-out evaluation
 
 ## Reading the answer
 
@@ -8,7 +8,7 @@ For example, the Pune teaching report permits ₹11,000 to ₹11,600. If the rea
 
 ## Reproduce or audit
 
-Use the [research setup](reproduction.md#research-datasets), [S07](11-baselines.md) and [S08](12-graphsage.md) first. Keep the same research environment, checkpoints, graphs, verified inputs and PostgreSQL logs. Gated SALT is optional. Only use authorized training files. The demo and portable checks work without any research data.
+Use the [research setup](reproduction.md#research-datasets), [classical models](validation.md#classical-baselines) and [GraphSAGE](validation.md#graphsage) first. Keep the same research environment, checkpoints, graphs, verified inputs and PostgreSQL logs. Gated SALT is optional. Only use authorized training files. The demo and portable checks work without any research data.
 
 ```sh
 make graph-audit
@@ -27,7 +27,7 @@ make browser
 
 ## Experiment record
 
-Run `20261224T050339Z-8d473cd3` used S07 `20261223T183351Z-b129eb3d` and S08 `20261224T043555Z-1e2d4950`. The selection SHA-256 is `bca404b0b8e73bfce9bbcb6ee5711bc5a0f1f84e040a166e78d72ae7fa974015`. The manifest records the base Git revision, source file hashes, source revisions and local machine. Commit `a263655` contains the scoring code used on this arm64 Mac with Python 3.13.9. All figures below come from that run.
+Run `20261224T050339Z-8d473cd3` used baseline run `20261223T183351Z-b129eb3d` and graph run `20261224T043555Z-1e2d4950`. The selection SHA-256 is `bca404b0b8e73bfce9bbcb6ee5711bc5a0f1f84e040a166e78d72ae7fa974015`. The manifest records the base Git revision, source file hashes, source revisions and local machine. Commit `a263655` contains the scoring code used on this arm64 Mac with Python 3.13.9. All figures below come from that run.
 
 ### One Receipt Challenge
 
@@ -48,7 +48,7 @@ The guaranteed policy abstained on 24 collisions. Two payments competed for thre
 
 ### Model cards and limitations
 
-The JSON retains training and validation data summaries, per-seed test counts, timings, confusion counts, candidate-size breakdowns and model metrics. Compare means and sample standard deviations over seeds 42, 73 and 101. Real records can recur across seeds. See [baseline cards](11-baselines.md) and [graph cards](12-graphsage.md) for training details.
+The JSON retains training and validation data summaries, per-seed test counts, timings, confusion counts, candidate-size breakdowns and model metrics. Compare means and sample standard deviations over seeds 42, 73 and 101. Real records can recur across seeds. See [baseline cards](validation.md#classical-baselines) and [graph cards](validation.md#graphsage) for training details.
 
 | Task | Held-out result | Interpretation |
 |---|---|---|

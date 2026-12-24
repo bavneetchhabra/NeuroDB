@@ -27,7 +27,6 @@ ALLOW_JSON = {
 # Match source types to their intended directories. A suffix alone would allow
 # a database dump or a generated report to enter the source package.
 SOURCE = {
-    "docs": {".md"},
     "tests": {".py"},
     "infra": {".sh", ".py"},
     "starter": {".py"},
@@ -45,13 +44,13 @@ SPECIAL = {
     "Makefile",
     "compose.yaml",
     ".github/workflows/foundation.yml",
-    "START_PROMPT.txt",
     "README.md",
-    "CONTRIBUTING.md",
-    "AGENTS.md",
-    "CODEX_PROMPTS.md",
-    "QUICKSTART.md",
-    "STATUS.md",
+    "docs/architecture.md",
+    "docs/datasets.md",
+    "docs/evaluation.md",
+    "docs/guide.md",
+    "docs/reproduction.md",
+    "docs/validation.md",
     "apps/api/Dockerfile",
     "apps/api/alembic.ini",
     "apps/api/requirements.lock",

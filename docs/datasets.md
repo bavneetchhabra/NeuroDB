@@ -1,6 +1,6 @@
-# 10 · Real and synthetic data
+# Datasets and access
 
-S06.5 follows the S06 PostgreSQL lab and precedes any S07 fit. The repeatable gate runs with `make research`. This milestone owns the connection between each licensed release, the task it can support, the observed inputs and the offline evaluator. The local Campus Store experience must keep working without internet access or third-party datasets.
+The demo uses synthetic data. The optional research pipeline keeps original downloads, observed inputs and private evaluation labels separate. Run the [reproduction steps](reproduction.md) from the repository root.
 
 ## Source register
 
@@ -55,7 +55,7 @@ Use the [rel-f1 manifest](https://huggingface.co/datasets/stanford-star/relbench
 
 ### Synthetic inputs
 
-Keep the deterministic teaching fixture, blind evaluation cases and scale generator separate. Apply the [generation protocol](05-research.md) to independent train, validation and test cohorts. Use the synthetic generator for complete payment truth, collision tests and controlled stress. For a comparable Olist anomaly experiment restrict both branches to shared observable fields, equivalent injected error definitions and equal review budgets. Use a source-specific baseline when a shared task is impossible.
+Keep the deterministic teaching fixture, blind evaluation cases and scale generator separate. Apply the [seeded generator](../experiments/cohorts.py) to independent train, validation and test cohorts. Use the synthetic generator for complete payment truth, collision tests and controlled stress. For a comparable Olist anomaly experiment restrict both branches to shared observable fields, equivalent injected error definitions and equal review budgets. Use a source-specific baseline when a shared task is impossible.
 
 ## Single-seed source checks
 
@@ -90,9 +90,9 @@ Under ignored `artifacts/datasets/<source>/<revision>/`, raw contains original b
 
 The SALT projection is shared across seeds. All items linked to a document, all documents had at least one item, and document keys and document/item pairs were unique. The cutoff at 2020-01-13 keeps 1,574,430 items in the earlier partition and 342,255 in the later partition. The median item count per document changed from two to one. The training partition covers 724 active dates in a 741-day span. QueryMind uses its two numeric columns for fixed range queries. Its workload validation measures new query configurations on the earlier partition. The later documents stay outside the SQL lab. No native SAP classification target is evaluated.
 
-Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. The [S07 report](11-baselines.md) lists the later model validation results separately.
+Olist has 2,961 orders with multiple positive payments and four orders without a positive payment. The rel-f1 projection validated 857 drivers and 211 constructors. A seeded sample of roughly 5% of groups is masked per split, so row proportions vary. The training partition has a median Olist payment of BRL 98.04 and a median of 25 results per race in rel-f1. Counts and medians describe the inputs. The [baseline report](validation.md#classical-baselines) lists the later model validation results separately.
 
-## Full S06.5 run
+## Reproduce all seeds
 
 Use the Python environment above. Start the demo and run `make test` to create disposable testdb and testlab. Then run `make research`. The stages are independently repeatable from the repository root.
 
@@ -116,23 +116,16 @@ Use `experiments.freeze.location(source, seed)` and `verify_frozen` for the sele
 
 ### Source-specific QueryMind measurements
 
-The original S06.5 trials use two projections of training rows through stdin. Olist compares a fixed BRL-cent range from 10,000 inclusive to 10,500 exclusive grouped by method, with or without a B-tree on brl_cents. The rel-f1 query counts results by day in 2003, with or without a B-tree on race_day. Neither workload accepts SQL, arbitrary URLs or a target database. The web service keeps Q1–Q3 as its only report templates.
+The source preparation trials use two projections of training rows through stdin. Olist compares a fixed BRL-cent range from 10,000 inclusive to 10,500 exclusive grouped by method, with or without a B-tree on brl_cents. The rel-f1 query counts results by day in 2003, with or without a B-tree on race_day. Neither workload accepts SQL, arbitrary URLs or a target database. The web service keeps Q1–Q3 as its only report templates.
 
-The source worker reuses the marker and cluster checks, lab lock, separate read account, placebo, full ordered row equality and 30 alternating measured pairs. A seeded COPY of 128 training rows measures write cost on each disposable table. These batches differ from the synthetic lab's insert workload. Each source configuration forms one timing group across seeds. Those six replicates check integration. S07 measures separate grids for fitting. Keep all repeats in the same partition. Use the raw logs for diagnostics, never as pre-execution features.
+The source worker reuses the marker and cluster checks, lab lock, separate read account, placebo, full ordered row equality and 30 alternating measured pairs. A seeded COPY of 128 training rows measures write cost on each disposable table. These batches differ from the synthetic lab's insert workload. Each source configuration forms one timing group across seeds. Those six replicates check integration. Model training uses separate grids. Keep all repeats in the same partition. Use the raw logs for diagnostics, never as pre-execution features.
 
-For the S07 regressors, run `make real-grid` after `make research` with the lab idle. The worker accepts only fixed workload keys from [real_workloads.py](../apps/api/neurodb/real_workloads.py). The Olist input contains payment amount and method. The rel-f1 input contains race day. All inputs come from verified training projections. Each source has 52 SQL configurations per seed, including four reserved for S09. A retry checks existing results and runs missing jobs. Use `make train`, `make research-audit` and `make train-replay` to publish and verify the [validation results](11-baselines.md). Local timings and failures stay under `artifacts/s07/real-grid-v1/`.
+For the runtime regressors, run `make real-grid` after `make research` with the lab idle. The worker accepts only fixed workload keys from [real_workloads.py](../apps/api/neurodb/real_workloads.py). The Olist input contains payment amount and method. The rel-f1 input contains race day. All inputs come from verified training projections. Each source has 52 SQL configurations per seed, including four reserved for held-out evaluation. A retry checks existing results and runs missing jobs. Use `make train`, `make research-audit` and `make train-replay` to publish and verify the [validation results](validation.md#classical-baselines). Local timings and failures stay under `artifacts/s07/real-grid-v1/`.
 
-## S06.5 completion criteria
+## Data integrity checks
 
 1. Keep original checksums and a versioned transformation manifest. Check primary and foreign keys, units, missingness, duplicates, joined coverage, cardinalities, time ranges, distributions, exclusions and drift across splits. Record counts before and after cleaning. Treat a malformed or changed file as unavailable.
 2. Freeze splits before corruption and fitting. Keep each order, race, linked retry or swap pair in one split. Preserve publisher splits and derive validation from training only. Test unseen entity groups separately. Group all timings of one query configuration together.
-3. Persist seeded masks and achieved error rates. Keep raw and clean copies, answer IDs, private truth and any alternative representation of a target away from the app, graph and feature pipeline. Only offline training loss may consume training targets. Evaluator-only labels and test metrics stay sealed until S09. Verify forward, reverse, duplicated and future-edge removal plus row-order and identifier scrambling.
+3. Persist seeded masks and achieved error rates. Keep raw and clean copies, answer IDs, private truth and any alternative representation of a target away from the app, graph and feature pipeline. Only offline training loss may consume training targets. Evaluator-only labels and test metrics stay sealed until the final evaluation. Verify forward, reverse, duplicated and future-edge removal plus row-order and identifier scrambling.
 4. Validate staging in PostgreSQL. Prepare approved source-specific lab templates for QueryMind. Actual paired client execution measurements, full result equality, plans and overhead logs are mandatory. Keep failed, timed-out and slower trials. A successful import supplies no timing label.
 5. Publish audited aggregate source, revision, license, split counts, masks, eligibility and limitations to Research. Keep access failures visible. Complete the synthetic scale generator and at least three seeds for paired comparisons. Record exclusions for unavailable sources. No mandatory dependency on a gated dataset for the local demo.
-
-## S07 through S10
-
-- S07 fits rule baselines, Isolation Forest and XGBoost on suitable observed inputs. Use training-only encoders and genuinely measured PostgreSQL labels for runtime regression. Compare within-source and cross-source evaluation only on the same task, features, budget and metric. Report missing candidate coverage and uncertainty over seeds.
-- S08 trains real GraphSAGE models with time-specific graph slices. Compare against the same classical candidate sets and splits. Keep the stronger validation baseline. No model approves corrections.
-- S09 opens frozen held-out partitions once. Separate synthetic data, real records with injected errors and native publisher tasks. Never pool incompatible accuracies. Log run ID, source revision, seed, task, split, sizes, exclusions, model, hardware, epochs, duration, validation history, held-out metrics and failure reason. Preserve negative outcomes.
-- S10 checks that Research and exports match the run logs and that missing models, gated sources and offline mode remain usable. Package only code, manifests, instructions and permitted summaries.

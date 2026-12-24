@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "NeuroDB | proposed local API",
+    "title": "NeuroDB",
     "version": "0.1.0",
-    "description": "Design contract. See docs/04-interfaces.md for cross-field checks and conditional payloads."
+    "description": "Versioned PostgreSQL reports, payment reconstruction, review and isolated index benchmarks. See docs/architecture.md."
   },
   "servers": [
     {
