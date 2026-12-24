@@ -51,8 +51,11 @@ def check(record, seed, key, checks):
         or record["variant"] != VARIANTS[params["template"]]
     ):
         raise ValueError("Unexpected timing parameters")
-    if decide(record)["decision"] not in ("consider", "keep baseline"):
-        raise ValueError("Invalid pairs")
+    outcome = decide(record)
+    if outcome["decision"] not in ("consider", "keep baseline") or any(
+        record.get(key) != value for key, value in outcome.items()
+    ):
+        raise ValueError("Invalid pairs or inconsistent timing decision")
     for phase in ("reads", "writes", "placebo"):
         if record[phase] != summarize(record[phase]["pairs"]):
             raise ValueError("Invalid sample statistics")

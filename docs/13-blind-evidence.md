@@ -61,7 +61,7 @@ Olist has no compatible receipt truth for this task. SALT contributes sales-docu
 
 ### QueryMind
 
-Each group stays in one split across all seeds and index layouts. Sixty reserved pairs supplied 120 actual PostgreSQL 17.6 client medians. The indexed read was faster in 50 pairs and slower in 10. These are local read timings. An index recommendation also requires identical complete results and acceptable write and storage costs.
+Each group stays in one split across all seeds and index layouts. The evidence audit requires both layouts of every reserved group at each seed for every completed runtime source. It checks the original SQL equality flag, recomputes each timing summary and decision, and compares the exported gain, write overhead and index size with the worker record. Sixty reserved pairs supplied 120 actual PostgreSQL 17.6 client medians. The indexed read was faster in 50 pairs and slower in 10. These are local read timings. An index recommendation also requires identical complete results and acceptable write and storage costs.
 
 | Mean absolute error in ms | Template median | Planner cost | XGBoost |
 |---|---:|---:|---:|

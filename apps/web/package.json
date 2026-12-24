@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node checks.mjs"
+    "test": "node --test public-checks.mjs && node checks.mjs"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "5.3.1",

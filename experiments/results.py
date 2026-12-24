@@ -11,10 +11,52 @@ from .heldout import save
 from .validation import at_budget, ranking, regression
 
 
+REQUIRED_LOGS = {
+    "opened.json": {"manifest.json", "selection.json", "sealed-log.json"},
+    "complete.json": {"opened.json", "cases.json", "excluded.json"},
+}
+PUBLIC_MANIFEST = (
+    "schema",
+    "id",
+    "recorded_utc",
+    "commit",
+    "hardware",
+    "selection_sha256",
+    "sources",
+    "controls",
+    "code",
+    "frozen",
+    "fresh",
+)
+TRIAL_FIELDS = (
+    "group",
+    "template",
+    "seed",
+    "median_ms",
+    "variant",
+    "gain_pct",
+    "write_loss_pct",
+    "index_bytes",
+    "unseen_template",
+)
+PREDICTORS = ("median", "cost", "xgboost")
+
+
 def verified(root, name):
-    entries = load(root / name)
+    index = root / name
+    if index.is_symlink():
+        raise ValueError("Unexpected link to S09 checksums")
+    entries = load(index)
+    if not isinstance(entries, dict) or not REQUIRED_LOGS[name] <= entries.keys():
+        raise ValueError("Incomplete S09 checksums")
     for file, checksum in entries.items():
-        if (root / file).parent != root or digest(root / file) != checksum:
+        path = root / file
+        if (
+            path.name != file
+            or path.is_symlink()
+            or not path.is_file()
+            or digest(path) != checksum
+        ):
             raise ValueError("S09 log changed: " + file)
 
 
@@ -93,11 +135,14 @@ def score(job, fixed):
             m: regression(
                 [r["median_ms"] for r in rows], [r["predictions"][m] for r in rows]
             )
-            for m in ("median", "cost", "xgboost")
+            for m in PREDICTORS
         }
         extra["fallback_rows"] = sum(r["unseen_template"] for r in rows)
         extra["trials"] = [
-            {k: v for k, v in r.items() if k not in ("values", "evidence")}
+            {
+                **{k: r[k] for k in TRIAL_FIELDS},
+                "predictions": {m: r["predictions"][m] for m in PREDICTORS},
+            }
             for r in rows
         ]
     else:
@@ -109,7 +154,7 @@ def score(job, fixed):
         n=n,
         scores=stats,
         seconds=job["seconds"],
-        **extra
+        **extra,
     )
 
 
@@ -141,7 +186,8 @@ def compare(records):
     return sorted(rows, key=lambda r: (r["task"], r["source"], r["model"]))
 
 
-def audit_runtime(jobs):
+def audit_runtime(jobs, *, required_sources=None):
+    """Recheck each held-out pair against its original workload and timings."""
     from . import runtime, real_runtime
 
     seen = set()
@@ -149,22 +195,56 @@ def audit_runtime(jobs):
         if job["task"] != "runtime":
             continue
         src = job["source"]
-        base = runtime.ROOT if src == "synthetic" else real_runtime.ROOT / src
-        grid = runtime.grid() if src == "synthetic" else real_runtime.grid(src)
-        expected = {k for k, v in grid.items() if v[0] == "reserved"}
-        if Counter(r["group"] for r in job["rows"]) != {k: 2 for k in expected}:
-            raise ValueError("Missing reserved pair")
+        synthetic = src == "synthetic"
+        if not synthetic and src not in real_runtime.REAL:
+            raise ValueError("Unknown runtime source")
+        base = runtime.ROOT if synthetic else real_runtime.ROOT / src
+        grid = runtime.grid() if synthetic else real_runtime.grid(src)
+        expected = {k: v[1] for k, v in grid.items() if v[0] == "reserved"}
+        grouped = defaultdict(list)
         for row in job["rows"]:
-            key = row["group"]
-            side = "a" if row["variant"] == "baseline" else "b"
-            path = base / str(job["seed"]) / (key + ".json")
-            if (
-                (path, side) in seen
-                or row["evidence"] != digest(path)
-                or row["median_ms"] != load(path)["reads"][side]["median_ms"]
-            ):
-                raise ValueError("Reserved trial differs from the PostgreSQL log")
-            seen.add((path, side))
+            grouped[row["group"]].append(row)
+        if grouped.keys() != expected.keys() or any(
+            len(g) != 2 for g in grouped.values()
+        ):
+            raise ValueError("Missing reserved pair")
+        seed = job["seed"]
+        if seed not in SEEDS or (src, seed) in seen:
+            raise ValueError("Invalid or repeated runtime seed")
+        seen.add((src, seed))
+        _, info = (
+            runtime.inputs(seed) if synthetic else real_runtime.source_info(src, seed)
+        )
+        for key, pair in grouped.items():
+            path = base / str(seed) / (key + ".json")
+            record = load(path)
+            if synthetic:
+                runtime.check(record, seed, key, info)
+            else:
+                real_runtime.check(record, src, seed, key, info)
+            sides = {"baseline": "a", record["variant"]: "b"}
+            if {r["variant"] for r in pair} != sides.keys():
+                raise ValueError("Missing or unapproved runtime layout")
+            shared = dict(
+                template=expected[key],
+                seed=seed,
+                evidence=digest(path),
+                gain_pct=record["gain_pct"],
+                write_loss_pct=record["write_loss_pct"],
+                index_bytes=record["index_bytes"],
+            )
+            for row in pair:
+                side = sides[row["variant"]]
+                if any(row.get(k) != v for k, v in shared.items()) or (
+                    row["median_ms"] != record["reads"][side]["median_ms"]
+                ):
+                    raise ValueError("Reserved trial differs from the PostgreSQL log")
+    if required_sources is not None and seen != {
+        (source, seed) for source in required_sources for seed in SEEDS
+    }:
+        raise ValueError(
+            "Held-out runtime coverage differs from the completed S07 models"
+        )
 
 
 def aggregate(root):
@@ -172,9 +252,8 @@ def aggregate(root):
 
     verified(root, "complete.json")
     verified(root, "opened.json")
-    manifest = load(root / "manifest.json")
-    # The local file manifest stays private. Publish the verified source revisions.
-    manifest.pop("inputs")
+    private = load(root / "manifest.json")
+    manifest = {key: private[key] for key in PUBLIC_MANIFEST}
     fixed, sha = protocol()
     if (
         manifest["id"] != root.name
@@ -183,7 +262,13 @@ def aggregate(root):
     ):
         raise ValueError("Stale evidence")
     ledger = load(root / "sealed-log.json")
-    audit_runtime(ledger["jobs"])
+    fitted = published()
+    supported = {
+        r["source"]
+        for r in fitted["records"]
+        if r["task"] == "runtime" and r["state"] == "complete"
+    }
+    audit_runtime(ledger["jobs"], required_sources=supported)
     cases = load(root / "cases.json")
     # Replay all decisions without regenerating answers or measuring new latencies.
     for item, logged in zip(ledger["cases"], cases, strict=True):
@@ -207,11 +292,10 @@ def aggregate(root):
     illustration, _ = blind_case(870002, "two_pairs")
     evidence = blind.worlds(blind.solve(illustration), illustration["city"])
     graph = load(WEB / "graph.local.json")
-    fitted = published()
     missing = [
         {"source": s, "task": "runtime", "reason": "No complete measured S07 model"}
         for s in ("synthetic", "olist", "rel-f1", "salt")
-        if not any(r["task"] == "runtime" and r["source"] == s for r in records)
+        if s not in supported
     ]
     cards = [
         {
@@ -258,5 +342,5 @@ def aggregate(root):
             graph=graph["records"],
             baselines=cards,
             versions={k: fitted[k] for k in ("python", "numpy", "sklearn", "xgboost")},
-        )
+        ),
     )

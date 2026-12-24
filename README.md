@@ -42,6 +42,8 @@ On Windows with Docker Desktop, use a WSL2 shell with Docker integration and ins
 
 The checks service expects an empty disposable testdb on temporary storage. Recreate it with the test command on each run. The development database uses a separate persistent volume. Playwright uses installed Chrome against the running demo. Browser tests append ordinary local report runs. Browser screenshots go to ignored `artifacts/s07/` and lab screenshots to `artifacts/s06/`. Run `make web` after changing the frontend. For development, `npm --prefix apps/web run dev` serves Vite on loopback and proxies the API to port 8000.
 
+The web build checks `apps/web/public` before copying it. Keep only the font license there and, for a research build, the current run’s three generated evidence files. Move unrelated files outside the web directory. For an incomplete current report, restore the verified run and use `make evidence`. Run `node --test apps/web/public-checks.mjs` after setup to exercise both build modes without a running API.
+
 ### Research datasets
 
 Open **Research** in the workspace to inspect available sample sizes and training status. Follow [the S06.5 source guide](docs/10-datasets.md) to download verified Olist and Stanford RelBench inputs, prepare separate clean and masked copies, check PostgreSQL compatibility and build the aggregate view. SAP SALT requires publisher-authorized access. Normal setup and CI work offline from these sources. QueryMind measures SQL performance now. Research displays local training history and validation results after S07 fitting.
