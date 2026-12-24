@@ -2,7 +2,7 @@
 
 **Project repository** [bavneetchhabra/NeuroDB](https://github.com/bavneetchhabra/NeuroDB). Push completed work to `origin/main` using the project owner’s configured Git identity. Preserve existing history and omit assistant co-author trailers.
 
-**Next target** S10 release rehearsal and end-to-end audit. The [S09 evaluation](docs/13-blind-evidence.md) is complete. Use the existing evidence ledger and leave the selection and test partitions fixed.
+**Release status** S01–S10 verified locally. See the [installation and demo guide](docs/14-release.md) and [held-out evidence](docs/13-blind-evidence.md). Preserve the locked test cohort. Start with make demo for the existing installation. No services need to stay running between sessions.
 
 | ID | Work | Status | Evidence to add |
 |---|---|---|---|
@@ -17,7 +17,7 @@
 | S07 | ML baselines | Verified locally on validation | T22–T24, 19 fits, 168 synthetic and 468 real-source jobs, exact replay |
 | S08 | GraphSAGE | Verified locally on validation | Six CPU fits, exact replay, 488 validation queries, frozen per-task defaults |
 | S09 | Evidence report | Verified locally | 240 cases, 117 scored, 120 reserved medians, T25–T26 and print export |
-| S10 | Release | Planned | independent setup rehearsal |
+| S10 | Release | Verified locally | Clean setup, all 17 operations, browser rehearsal, model replay and package checks |
 
 ## Instructions for resuming development
 Resume at the next unverified gate and follow the S01–S10 sequence including S06.5 in docs/06-milestones.md. Continue through S10 without pausing for routine milestone approval unless genuinely blocked.
@@ -172,3 +172,11 @@ S08 should reuse the published ranking directories' candidates.json files, obser
 - Of 120 frozen and 120 fresh cases, 99 began exact and 24 were infeasible. Of 117 ambiguous cases, guaranteed one-check mean reduction was 70.85% versus random 51.46%, largest 45.21% and score gap 56.69%. Three-check guaranteed reduction reached 79.49% because 24 collisions had no guaranteed first move. All scored intervals contained the true city total. Zero width and containment together establish correct exact totals under these assumptions.
 - Verified make test (76 portable and seven database tests), make evaluate, make evidence, make research-audit, Ruff and make browser. T25 preserved choice secrecy and review state. T26 matched amounts, assumptions, versions, completed benchmark jobs and all Research summaries against logs. The initial audit caught a private manifest identifier. Public metadata now omits the file manifest. Fixed mobile overflow and paginated the report to four A4 pages. Chrome passed keyboard, lens, all six themes and dashboard checks at 1440×900, 768×1024 and 390×844.
 - Demo in Research by changing the receipt budget, opening both worlds and switching held-out tasks. Use the printable report or download CSV and JSON. The teaching SQL run has a separate evidence download. Next, complete S10 on an isolated clean checkout and verify release contents.
+
+### 2026-12-24 · S10 release and end-to-end audit
+
+- Rehearsed make setup, make test, make demo and make browser from a clean source archive in artifacts/s10/rehearsal, with fresh credentials, its own Compose project, separate volumes and no local research files. Generated 10,000 synthetic orders. Ran make benchmark and make lab-browser. All three fixed templates preserved returned rows. The first Q1 trial improved median reads by 39.08% but p95 worsened from 1.817 to 2.004 ms, so the worker kept the baseline.
+- Verified 79 portable tests, seven real PostgreSQL tests, 17 OpenAPI operations on 14 paths, three PyG tests and six additional SALT tests. Ran make graph-check, make train-replay, make graph-replay, make graph-audit, make research-audit, the leakage check and all three temporary PostgreSQL staging checks. Reproduced 19 classical fit results and six graph checkpoints with matching validation histories. No held-out model selection occurred.
+- Ran the full browser suite with and without model data. Review-browser and lab-browser covered keyboard choices, retries, cancellation, concurrency, timeline and restore. Chrome checks covered 1440×900, 768×1024 and 390×844. Checked desktop persistence of Aurora, Sunset, Ocean, Candy, Midnight and Forest, reduced motion, lens refraction and the fallback. Compared the mobile layout to saved S02 reference images. Live reference access was unavailable. Fixed a clipped mobile QueryMind timing column, aligned health and catalog operation names and updated the API error contract and job fields.
+- Added infra/release.py, tests/test_release.py, source revision handling for ZIP installations, expanded API and browser regression tests, updated quick start and a [release guide](docs/14-release.md) with diagrams, the full T01–T35 audit, demo and measured CV bullets. Logs and local deliverables are under artifacts/s10. Use make release in a clean Git checkout for the code-only ZIP and SHA-256 file. Keep the S09 and S10 artifacts local. No external deployment.
+- Remaining limits include a single local Mac and Chrome environment, simulated errors, lab-specific timings and bounded matching. Use an independent future cohort for new model selection. A clean checkout runs the classroom app without gated data or weights.

@@ -1,4 +1,16 @@
-# NeuroDB | Master build plan for Codex
+# NeuroDB · Quick start
+
+Install Python 3.12+, Make, Node.js 24, npm and Docker with Compose. Start Docker, then run the following commands in the project folder.
+
+```sh
+make setup
+make test
+make demo
+```
+
+Open [NeuroDB](http://127.0.0.1:8000/), select Campus Store and Pune, then analyze the city total. In Challenge, try P2 and replay with P3. Use `make down` to stop local services without removing database volumes. For the independent no-Docker example run `python3 starter/demo.py`.
+
+See the [release guide](docs/14-release.md) for the full demonstration and the [README](README.md) for optional research. The following build plan is retained as historical context.
 
 **Goal** — Build one local web app that answers three questions about a SQL report. What did the query count? Which missing evidence could change the answer? Can an index make this report faster without changing the result?
 

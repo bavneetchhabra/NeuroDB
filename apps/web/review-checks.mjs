@@ -58,7 +58,23 @@ try {
     await p.goto('http://127.0.0.1:8015')
     await press('.actions .glass')
     await el('.results').waitFor()
+    await press('.startGame')
+    await el('.ticket').first().waitFor()
+    await el('.ticket').last().press('Enter')
+    await el('.comparisons').waitFor()
+    await press('.exitGame')
+    await el('.results').waitFor()
     const initial = await el('.resultHead a').getAttribute('href')
+    if (width === 390) {
+      await el('.mobile select').selectOption('review')
+      await el('.proposal').waitFor()
+      await press('.deskBar button:last-child')
+      await p.getByRole('heading', { name: 'Version timeline' }).waitFor()
+      await press('.deskBar button:last-child')
+      await el('.proposal').waitFor()
+      await press('.deskBar button:first-child')
+      await el('.results').waitFor()
+    }
     await open('Review')
     if (width === 1440) {
       await select('Decision', 'defer')

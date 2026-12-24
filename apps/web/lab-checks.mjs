@@ -31,9 +31,31 @@ try {
     else await page.getByRole('button', { name: 'QueryMind' }).click()
     const input = page.getByLabel('Operator token')
     await input.fill(token)
+    if (width === 1440) {
+      await page.route('**/api/v1/benchmarks/*', (route) => route.abort(), { times: 1 })
+      await input.press('Enter')
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await page.locator('.labResults').waitFor()
+      const cancelled = page.waitForResponse((r) => r.url().endsWith('/cancel'))
+      await page.getByRole('button', { name: 'Run again' }).press('Enter')
+      await page.getByRole('button', { name: 'Cancel trial' }).press('Enter')
+      assert.equal((await cancelled).status(), 200)
+      await page.locator('.lab [role=status]').filter({ hasText: 'cancelled' }).waitFor()
+      console.log('Recovered from an interrupted poll and cancelled a live rerun')
+    }
     await input.press('Enter')
     await page.locator('.labResults').waitFor()
     assert.match(await page.locator('.labResults').innerText(), /Result rows match/)
+    const panel = page.locator('.labResults')
+    assert(
+      await panel.evaluate((el) => {
+        const right = el.getBoundingClientRect().right
+        return [...el.querySelectorAll('caption, td, th')].every(
+          (c) => c.getBoundingClientRect().right <= right && c.scrollWidth <= c.clientWidth + 1,
+        )
+      }),
+      'Lab results must show both timing columns',
+    )
     await input.fill('')
     await page.locator('.labResults').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await page.screenshot({ path: dir + 'lab-' + width + '.jpg', quality: 88 })

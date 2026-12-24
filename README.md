@@ -3,6 +3,10 @@
 
 The portable miniature runs with the Python standard library. The dashboard runs three PostgreSQL reports. DataDNA explains missing links and retries. ProofDB shows which complete payment assignments are possible under explicit matching rules. The One Receipt Challenge asks which payment to check to narrow a city total as much as possible. Source rows stay unchanged.
 
+**Start here** · [Installation, three-minute walkthrough, diagrams and release audit](docs/14-release.md) · [Blind evaluation](docs/13-blind-evidence.md)
+
+The local release includes the teaching application, tests and reproducible research code. A clean copy starts in rules-only mode. Dataset files, credentials, private labels and trained weights stay outside the package.
+
 ### Run the dashboard and API
 
 From the project root use Python 3.12 or newer, Make, Node.js 24 with npm, and a running Docker engine with Compose supporting --wait. Install Google Chrome for browser checks. Docker supplies Python 3.12 and PostgreSQL 17. The first build downloads images and pinned dependencies.
@@ -179,6 +183,7 @@ Use the next message in [CODEX_PROMPTS.md](CODEX_PROMPTS.md) when its prerequisi
 | [11 · Baselines](docs/11-baselines.md) | Training and validation |
 | [12 · GraphSAGE](docs/12-graphsage.md) | Graph construction and selection |
 | [13 · Blind evaluation](docs/13-blind-evidence.md) | Matched results, negative findings and exports |
+| [14 · Release](docs/14-release.md) | Installation, diagrams, demo, test audit and CV bullets |
 | [SQL sketch](contracts/schema.sql) | Proposed PostgreSQL schema for migrations |
 | [Queries](contracts/queries.sql) | Fixed query catalog with named parameters |
 | [OpenAPI](contracts/openapi.json) | Proposed HTTP routes and request/response models |

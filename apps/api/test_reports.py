@@ -11,12 +11,44 @@ def check_reports(test, client, owner, reader, key, other):
     path = "/api/v1/runs"
     spec = json.loads(Path("/contracts/openapi.json").read_text())
     actual = client.get("/openapi.json").json()
-    for route in ["/runs", "/runs/{run_id}", "/runs/{run_id}/evidence"]:
-        for method, operation in spec["paths"][route].items():
-            live = actual["paths"]["/api/v1" + route][method]
-            test.assertEqual(live["operationId"], operation["operationId"])
-            status = "201" if method == "post" else "200"
-            test.assertEqual(live["responses"][status]["content"], operation["responses"][status]["content"])
+
+    def params(op):
+        return {
+            (p["name"], p["in"], p.get("required", False))
+            for p in op.get("parameters", [])
+        }
+
+    operations = {
+        (route, method)
+        for route, methods in spec["paths"].items()
+        for method in methods
+    }
+    live_routes = {
+        (route.removeprefix("/api/v1"), method)
+        for route, methods in actual["paths"].items()
+        for method in methods
+    }
+    test.assertEqual(operations, live_routes)
+    for route, method in operations:
+        expected = spec["paths"][route][method]
+        live = actual["paths"]["/api/v1" + route][method]
+        for field in ("operationId", "requestBody", "security"):
+            test.assertEqual(
+                expected.get(field), live.get(field), (route, method, field)
+            )
+        test.assertEqual(params(expected), params(live))
+        for status, response in expected["responses"].items():
+            schema = response["content"]["application/json"]["schema"]
+            observed = live["responses"][status]["content"]["application/json"][
+                "schema"
+            ]
+            test.assertEqual({k: observed.get(k) for k in schema}, schema)
+    for name, expected in spec["components"]["schemas"].items():
+        observed = actual["components"]["schemas"][name]
+        test.assertEqual(
+            set(expected.get("required", [])), set(observed.get("required", [])), name
+        )
+    print("Verified", len(operations), "OpenAPI operations and required fields")
     for name in ("NewRun", "Run", "Catalog", "Evidence"):
         expected = spec["components"]["schemas"][name]
         live = actual["components"]["schemas"][name]

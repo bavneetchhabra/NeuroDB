@@ -35,6 +35,20 @@ def lines(file):
         return [json.loads(line) for line in f]
 
 
+def source_revision(project):
+    import re
+
+    marker = project / "REVISION"
+    if marker.exists() and not (project / ".git").exists():
+        value = marker.read_text().strip()
+        if not re.fullmatch("[0-9a-f]{40}", value):
+            raise ValueError("Malformed source revision")
+        return value
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], text=True, cwd=project
+    ).strip()
+
+
 def prepare(root, fixed, sha):
     report = published()
     sources = {}
@@ -67,7 +81,7 @@ def prepare(root, fixed, sha):
     save(root / "observed.json", [*observed, *fresh])
     save(root / "fresh-private.json", truth)
     now = datetime.now(timezone.utc)
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    commit = source_revision(Path(__file__).resolve().parents[1])
     save(
         root / "manifest.json",
         dict(

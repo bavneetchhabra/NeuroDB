@@ -3,7 +3,7 @@
 ## Explain it in 30 seconds
 “An SQL report can run in milliseconds and still miss sales when payment links are broken. My project shows what the observed query counted, tests possible repairs and chooses the one receipt that could narrow the result most. A reviewer can save a correction on a new version. I benchmark an index separately and reject it if any result changes.”
 
-Use that statement once implemented. While building, describe it as a planned capability.
+See the [rehearsed demonstration, failure analysis and measured CV bullets](14-release.md).
 
 ## Three-minute demonstration
 - **0:00–0:30.** Run the city report on the synthetic source. Open the join coverage warning. Ask why the Pune amount is only INR 10,000.
@@ -21,7 +21,7 @@ Use that statement once implemented. While building, describe it as a planned ca
 5. **How do you know tuning worked?** Require identical rows and repeat the same workload on isolated copies. Weigh latency, storage and writes.
 
 ## Portfolio package
-One screenshot of two witnesses, one short demo video, the ER diagram, reproducible commands, an experiment log, a limitations section and the code. A CV bullet to fill after testing is “Built a PostgreSQL report verification tool that reduced [specified interval metric] by [measured value] over [N] synthetic cases at one check per case, compared with [baseline].” Use only verified numbers, state synthetic inputs and omit any unmeasured claim.
+Keep the source ZIP separate from the local walkthrough and evidence report. Use the [recorded results](13-blind-evidence.md) to describe the 117 ambiguous synthetic cases and the zero-gain collision example. Do not share private receipt traces or dataset files.
 
 ## Extra features in priority order
 1. **Blind interview mode.** Create new small ambiguous cases, hide the known receipt and score the visitor's choice. Included in S09.

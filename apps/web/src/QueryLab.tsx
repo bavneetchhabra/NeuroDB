@@ -57,7 +57,9 @@ function Results({ m }: { m: Metrics }) {
       <h3>{m.gain_pct === undefined ? 'Inconclusive' : change(m.gain_pct, 'faster', 'slower')}</h3>
       <p>
         {m.equal
-          ? 'Result rows match, including repeats (' + m.result_rows + ' rows).'
+          ? 'Result rows match, including repeats (' +
+            m.result_rows +
+            (m.result_rows === 1 ? ' row).' : ' rows).')
           : 'Equality unverified.'}{' '}
         Two warm-ups excluded per side.
       </p>

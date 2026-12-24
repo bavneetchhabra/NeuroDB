@@ -15,7 +15,14 @@ from neurodb.analysis import routes, saved
 from neurodb.challenge import challenge_routes
 from neurodb.reports import Catalog, NewRun, ReportError, Run, catalog, execute
 
-app = FastAPI(title="NeuroDB")
+
+class Error(BaseModel):
+    code: str
+    message: str
+    request_id: UUID
+
+
+app = FastAPI(title="NeuroDB", responses={"default": {"model": Error}})
 engine = database("app")
 review_engine = database("review")
 
@@ -39,7 +46,7 @@ def unavailable(request, exc):
     })
 
 
-@app.get("/api/v1/health")
+@app.get("/api/v1/health", operation_id="health")
 def health() -> Health:
     with engine.connect() as db:
         revision = db.scalar(text("SELECT version_num FROM alembic_version"))
@@ -48,7 +55,7 @@ def health() -> Health:
         return Health(ready=True, migration=revision)
 
 
-@app.get("/api/v1/datasets")
+@app.get("/api/v1/datasets", operation_id="listDatasets")
 def datasets(limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0)) -> list[Dataset]:
     with engine.connect() as db:
         rows = db.execute(text("""

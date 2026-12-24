@@ -103,3 +103,7 @@ evaluate:
 evidence:
 	$(RESEARCH_PYTHON) -m experiments.export
 	$(MAKE) research-audit
+
+.PHONY: release
+release:
+	python3 infra/release.py
