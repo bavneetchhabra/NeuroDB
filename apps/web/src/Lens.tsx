@@ -43,8 +43,8 @@ export function Lens() {
     const narrow = hero.clientWidth < 1200
     node.classList.toggle('moved', x !== undefined)
     const cx =
-      x ?? (narrow ? hero.clientWidth * 0.79 : hero.clientWidth / 2 + heading.offsetWidth * 0.26)
-    const cy = y ?? (narrow ? top - radius - 99 : top - 6)
+      x ?? (narrow ? hero.clientWidth * 0.79 : hero.clientWidth - radius - 35)
+    const cy = y ?? (narrow ? top - radius - 99 : top - radius - 8)
     node.style.left = Math.max(radius + 4, Math.min(hero.clientWidth - radius - 4, cx)) + 'px'
     node.style.top = Math.max(radius + 83, Math.min(maxY, cy)) + 'px'
   }

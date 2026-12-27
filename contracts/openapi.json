@@ -846,6 +846,493 @@
           }
         ]
       }
+    },
+    "/runs/{run_id}/relationships": {
+      "get": {
+        "summary": "Neighborhood",
+        "operationId": "relationships",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Search"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Relationships"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/imports": {
+      "post": {
+        "summary": "Upload",
+        "operationId": "importDataset",
+        "security": [
+          {
+            "Operator": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "commit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Commit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Importdataset"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "default": "auto",
+                    "enum": [
+                      "auto",
+                      "rules",
+                      "hybrid"
+                    ],
+                    "title": "Mode",
+                    "type": "string"
+                  },
+                  "domain": {
+                    "default": "unknown",
+                    "enum": [
+                      "receipts",
+                      "other",
+                      "unknown"
+                    ],
+                    "title": "Domain",
+                    "type": "string"
+                  },
+                  "unit": {
+                    "default": "rupees",
+                    "maxLength": 24,
+                    "title": "Unit",
+                    "type": "string"
+                  },
+                  "orders": {
+                    "title": "Orders",
+                    "type": "string"
+                  },
+                  "payments": {
+                    "title": "Payments",
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "additionalProperties": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "title": "Mapping",
+                    "type": "object"
+                  },
+                  "name": {
+                    "default": "",
+                    "maxLength": 60,
+                    "title": "Name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "orders",
+                  "payments"
+                ],
+                "title": "Upload",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/datasets/{dataset_id}/archive": {
+      "post": {
+        "summary": "Archive",
+        "operationId": "archiveDataset",
+        "security": [
+          {
+            "Operator": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Archive"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Archivedataset"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/explanation": {
+      "get": {
+        "summary": "Candidate",
+        "operationId": "explainCandidate",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "payment",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Payment"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Explaincandidate"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/benchmarks/history": {
+      "get": {
+        "summary": "History",
+        "operationId": "historicalTrials",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response Historicaltrials"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/example": {
+      "get": {
+        "summary": "Example",
+        "operationId": "findExample",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Findexample"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/samples/{name}": {
+      "get": {
+        "summary": "Csv Sample",
+        "operationId": "csvSample",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Csvsample"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/anomaly/{index}": {
+      "get": {
+        "summary": "Anomaly",
+        "operationId": "explainAnomaly",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Explainanomaly"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -867,26 +1354,29 @@
         }
       },
       "Dataset": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version_no": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version No"
+          }
+        },
         "type": "object",
         "required": [
           "id",
           "name",
           "version_no"
         ],
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "version_no": {
-            "type": "integer",
-            "minimum": 0
-          }
-        }
+        "title": "Dataset"
       },
       "NewRun": {
         "type": "object",
@@ -932,31 +1422,14 @@
         }
       },
       "Run": {
-        "type": "object",
-        "required": [
-          "id",
-          "request",
-          "observed_rows",
-          "state",
-          "omitted_count",
-          "omitted_paise",
-          "model_versions",
-          "warnings"
-        ],
-        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "title": "Id"
           },
           "request": {
             "$ref": "#/components/schemas/NewRun"
-          },
-          "observed_rows": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
           },
           "state": {
             "type": "string",
@@ -965,29 +1438,103 @@
               "complete",
               "unresolved",
               "too_large"
-            ]
+            ],
+            "title": "State"
+          },
+          "conditional": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditional"
+          },
+          "observed_rows": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Observed Rows"
+          },
+          "original_total_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Total Paise"
           },
           "omitted_count": {
             "type": "integer",
-            "minimum": 0
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Omitted Count"
           },
           "omitted_paise": {
             "type": "integer",
-            "minimum": 0
-          },
-          "conditional": {
-            "type": "object"
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Omitted Paise"
           },
           "model_versions": {
-            "type": "object"
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Model Versions"
+          },
+          "compatibility": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatibility"
           },
           "warnings": {
-            "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "type": "array",
+            "title": "Warnings"
           }
-        }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "request",
+          "state",
+          "observed_rows",
+          "omitted_count",
+          "omitted_paise",
+          "model_versions",
+          "warnings"
+        ],
+        "title": "Run"
       },
       "Candidate": {
         "type": "object",
@@ -1493,32 +2040,70 @@
         }
       },
       "Catalog": {
+        "properties": {
+          "cities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cities"
+          },
+          "merchants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Merchants"
+          },
+          "sql": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "Q1",
+                "Q2",
+                "Q3"
+              ]
+            },
+            "type": "object",
+            "title": "Sql"
+          },
+          "imported": {
+            "type": "boolean",
+            "title": "Imported",
+            "default": false
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "until_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until Day"
+          }
+        },
         "type": "object",
         "required": [
           "cities",
           "merchants",
           "sql"
         ],
-        "properties": {
-          "cities": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "merchants": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "sql": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        }
+        "title": "Catalog"
       },
       "Scenarios": {
         "type": "object",
@@ -1775,6 +2360,28 @@
           "total_paise"
         ],
         "title": "Witness"
+      },
+      "Archive": {
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Confirm"
+          },
+          "version_no": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Version No"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm",
+          "version_no"
+        ],
+        "title": "Archive"
       }
     },
     "securitySchemes": {

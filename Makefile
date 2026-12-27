@@ -107,3 +107,21 @@ evidence:
 .PHONY: release
 release:
 	python3 infra/release.py
+
+.PHONY: explain
+explain:
+	$(RESEARCH_PYTHON) -m experiments.explain
+
+.PHONY: upgrade-browser
+upgrade-browser:
+	node apps/web/upgrade-checks.mjs
+
+.PHONY: csv-models
+csv-models:
+	$(RESEARCH_PYTHON) -m experiments.csv_models
+
+.PHONY: csv-browser csv-samples
+csv-browser:
+	node apps/web/s16-checks.mjs
+csv-samples:
+	python3 -m apps.api.neurodb.csv_samples

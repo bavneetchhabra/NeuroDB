@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 
 from .auth import operator
-from .metrics import VARIANTS
+from .metrics import VARIANTS, decide, summarize
 from .reports import ReportError
 
 WORKER_LOCK = 620051
@@ -30,7 +30,8 @@ def lookup(db, key, lock=False):
     row = (
         db.execute(
             text(
-                "SELECT * FROM bench_job WHERE id=:id" + (" FOR UPDATE" if lock else "")
+                "SELECT * FROM bench_job WHERE id=:id AND NOT EXISTS (SELECT FROM report_run r JOIN import_archive a USING(dataset_id) WHERE r.id=bench_job.run_id)"
+                + (" FOR UPDATE" if lock else "")
             ),
             dict(id=key),
         )
@@ -61,8 +62,17 @@ def benchmark_routes(engine):
     )
     def start(run_id: UUID, request: StartJob) -> Job:
         with engine.begin() as db:
+            db.execute(
+                text(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(dataset_id::text, 13)) FROM report_run WHERE id=:id"
+                ),
+                dict(id=run_id),
+            )
             template = db.scalar(
-                text("SELECT template FROM report_run WHERE id=:id"), dict(id=run_id)
+                text(
+                    "SELECT template FROM report_run WHERE id=:id AND NOT EXISTS(SELECT FROM import_archive a WHERE a.dataset_id=report_run.dataset_id)"
+                ),
+                dict(id=run_id),
             )
             if not template:
                 raise ReportError("Report not found.", 404, "not_found")
@@ -89,6 +99,39 @@ def benchmark_routes(engine):
                 dict(id=key, run=run_id, variant=request.variant),
             )
             return lookup(db, key)
+
+    @router.get("/benchmarks/history", operation_id="historicalTrials")
+    def history() -> list[dict]:
+        with engine.connect() as db:
+            rows = db.execute(
+                text("""
+                SELECT id,created_at,metrics,variant,template FROM (
+                 SELECT j.id,j.created_at,j.metrics,j.variant,r.template,
+                    row_number() OVER (PARTITION BY r.template ORDER BY j.created_at DESC,j.id) AS seq
+                 FROM bench_job j JOIN report_run r ON r.id=j.run_id
+                 JOIN dataset d ON d.id=r.dataset_id
+                 WHERE j.state='complete' AND d.generator_version='scale-v1'
+                 AND j.metrics->>'generator'='scale-v1' AND j.metrics ? 'query'
+                ) ranked WHERE seq<=3 ORDER BY seq,template
+            """)
+            ).mappings()
+            output = []
+            for row in rows:
+                m = row["metrics"]
+                summary = decide(m)
+                if summary["decision"] not in ("keep baseline", "consider") or summary[
+                    "decision"
+                ] != m.get("decision"):
+                    continue
+                if any(
+                    summarize(m[k]["pairs"]) != m[k]
+                    for k in ("reads", "placebo", "writes")
+                ):
+                    continue
+                if row["variant"] != VARIANTS[row["template"]] or not m.get("plans"):
+                    continue
+                output.append(dict(row, metrics={**m, **summary}))
+            return output
 
     @router.get("/benchmarks/{job_id}", operation_id="getJob")
     def get(job_id: UUID) -> Job:

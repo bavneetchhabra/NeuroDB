@@ -28,7 +28,7 @@ class Foundation(unittest.TestCase):
 
         command.upgrade(Config("alembic.ini"), "head")
         self.assertEqual(client.get("/api/v1/health").json(),
-                         {"ready": True, "migration": "0005"})
+                         {"ready": True, "migration": "0007"})
         path = "/api/v1/datasets"
         self.assertEqual(client.get(path).json(), [])
         writer = database("seed")
@@ -81,3 +81,7 @@ class Foundation(unittest.TestCase):
         check_analysis(self, client, engine, key, other)
         from test_review import check_review
         check_review(self, client, owner, writer, key)
+        from test_imports import check_imports
+        check_imports(self,client,key)
+        from test_csv_ml import check_csv_ml
+        check_csv_ml(self,client)

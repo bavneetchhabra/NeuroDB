@@ -1,3 +1,5 @@
+import { Tour } from './Tour'
+import { ImportDesk } from './ImportDesk'
 import { QueryLab } from './QueryLab'
 import { Research } from './Research'
 import { ReviewDesk } from './ReviewDesk'
@@ -13,7 +15,14 @@ export const reports = [
 ] as const
 export type Template = (typeof reports)[number]['id']
 type Dataset = { id: string; name: string; version_no: number }
-type Catalog = { cities: string[]; merchants: string[]; sql: Record<Template, string> }
+type Catalog = {
+  imported?: boolean
+  first_day?: string
+  until_day?: string
+  cities: string[]
+  merchants: string[]
+  sql: Record<Template, string>
+}
 type Total = { total_paise: number }
 type Group = Total & { city: string; captures: number }
 type Payment = { city: string; payment_id: string; amount_paise: number; captured_at: string }
@@ -29,9 +38,11 @@ export type Run = {
     version_no: number
   }
   observed_rows: Array<Total | Group | Payment>
+  original_total_paise?: number
   omitted_count: number
   omitted_paise: number
-  model_versions?: { pair_ranker?: string }
+  model_versions?: { pair_ranker?: string; isolation_forest?: string }
+  compatibility?: import('./Compatibility').CompatibilityReport
   warnings: string[]
 }
 export type View = 'results' | 'sql' | 'review' | 'timeline' | 'challenge' | 'research' | 'lab'
@@ -59,6 +70,12 @@ function Results({ run }: { run: Run }) {
       </div>
       {request.template === 'Q1' ? (
         <div className="amount">
+          {run.original_total_paise != null && (
+            <p>
+              Original v0 · {money(run.original_total_paise)} → Approved v{request.version_no} ·{' '}
+              {money((rows[0] as Total).total_paise)}
+            </p>
+          )}
           <span>Joined total for {request.city}</span>
           <strong>{money((rows[0] as Total).total_paise)}</strong>
           {(rows[0] as Total).total_paise === 0 && <p>No linked payments for these filters.</p>}
@@ -149,7 +166,41 @@ function Report({
     fail('')
     busy(false)
   }
-  async function analyze(version = dataset.version_no, message = '') {
+  async function example() {
+    if (!run) return
+    const controller = new AbortController()
+    task.current?.abort()
+    task.current = controller
+    busy(true)
+    try {
+      const item = await api<{ first: string; until: string; payment: string; issue: string }>(
+        'runs/' + run.id + '/example',
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
+      start(item.first)
+      end(item.until)
+      await analyze(
+        dataset.version_no,
+        'Verified ' +
+          item.issue.replaceAll('_', ' ') +
+          ' on ' +
+          item.payment +
+          '. Choose Analyze payments to inspect the evidence.',
+        item,
+      )
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        notify((e as Error).message)
+        busy(false)
+      }
+    }
+  }
+  async function analyze(
+    version = dataset.version_no,
+    message = '',
+    window?: { first: string; until: string },
+  ) {
     const selected = one ? city : merchant
     clear()
     notify(message)
@@ -162,8 +213,8 @@ function Report({
         dataset_id: dataset.id,
         version_no: version,
         template,
-        start_utc: from + 'T00:00:00Z',
-        end_utc: to + 'T00:00:00Z',
+        start_utc: (window?.first ?? from) + 'T00:00:00Z',
+        end_utc: (window?.until ?? to) + 'T00:00:00Z',
         ...(one ? { city: selected } : ledger ? { merchant: selected } : {}),
       })
       if (!controller.signal.aborted) save(result)
@@ -179,6 +230,10 @@ function Report({
     api<Catalog>('runs?dataset_id=' + dataset.id, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return
+        if (data.imported && data.first_day && data.until_day) {
+          start(data.first_day)
+          end(data.until_day)
+        }
         setCatalog(data)
         setCity(data.cities[0] || '')
         setMerchant(data.merchants[0] || '')
@@ -214,7 +269,20 @@ function Report({
   if (view === 'lab' || view === 'challenge' || view === 'review' || view === 'timeline') {
     if (run?.request.template === template) {
       if (view === 'lab') return <QueryLab key={run.id} run={run} name={dataset.name} back={back} />
-      if (view === 'challenge') return <Challenge key={run.id} run={run} exit={back} />
+      if (view === 'challenge')
+        return (
+          <>
+            <div>
+              {catalog.imported && (
+                <p>
+                  Imported case · All receipt answers are hypothetical. The first feasible order by
+                  ID is used for your choice. Try another order after selection.
+                </p>
+              )}
+            </div>
+            <Challenge imported={catalog.imported} key={run.id} run={run} exit={back} />
+          </>
+        )
       return (
         <ReviewDesk
           key={run.id + view}
@@ -304,6 +372,18 @@ function Report({
           This dataset has no available {one ? 'cities' : 'merchants'} for this report.
         </p>
       )}
+      {one && run && !dataset.name.startsWith('Campus Store') && (
+        <button
+          className="link"
+          disabled={pending || !valid}
+          onClick={() => {
+            show('results')
+            void example()
+          }}
+        >
+          Load interesting example
+        </button>
+      )}
       <div className="views">
         <button aria-pressed={view === 'results'} onClick={() => show('results')}>
           Results
@@ -352,7 +432,7 @@ function Report({
               </button>
             </p>
           ) : run && run.request.template === template ? (
-            <Analysis run={run} key={run.id}>
+            <Analysis imported={catalog.imported} run={run} key={run.id}>
               <Results run={run} />
             </Analysis>
           ) : (
@@ -488,6 +568,10 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
     [error, fail] = useState('')
   const [attempt, retry] = useState(0)
   const section = useRef<HTMLElement>(null)
+  const [tour, guide] = useState(false)
+  const campus = datasets?.find((d) => d.name.startsWith('Campus Store •'))
+  const [upload, desk] = useState(false)
+  const next = useRef('')
   const dataset = datasets?.find((d) => d.id === id)
   useEffect(() => {
     if (!active) {
@@ -511,7 +595,8 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
       }
       if (!controller.signal.aborted) {
         list(data)
-        choose(data[0]?.id || '')
+        choose(data.find((d) => d.id === next.current)?.id || data[0]?.id || '')
+        next.current = ''
       }
     }
     load().catch((e) => {
@@ -529,10 +614,19 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
             <i />
             <i />
           </div>
-          <WorkspaceNavigation template={template} view={view} select={select} show={show} />
+          <WorkspaceNavigation
+            template={template}
+            view={view}
+            select={select}
+            show={(v) => {
+              desk(false)
+              guide(false)
+              show(v)
+            }}
+          />
         </aside>
         <article>
-          {standard && (
+          {standard && !tour && !upload && (
             <>
               <div className="micro">Reports / {template}</div>
               <h2>{reports.find((r) => r.id === template)!.title}</h2>
@@ -547,8 +641,26 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
             </p>
           ) : !datasets ? (
             <p role="status">Loading datasets…</p>
+          ) : tour && standard && campus ? (
+            <Tour id={campus.id} exit={() => guide(false)} />
+          ) : upload && standard ? (
+            <ImportDesk
+              current={dataset}
+              back={() => desk(false)}
+              done={(key) => {
+                desk(false)
+                next.current = key
+                list(undefined)
+                select('Q1')
+                show('results')
+                retry(attempt + 1)
+              }}
+            />
           ) : !dataset ? (
             <p role="status">
+              <button className="link" onClick={() => desk(true)}>
+                Import CSV
+              </button>{' '}
               No datasets yet. Run make seed, then{' '}
               <button className="link" onClick={() => retry(attempt + 1)}>
                 reload
@@ -568,6 +680,18 @@ export function Workspace({ template, select, view, show, active, activate }: Pr
                     ))}
                   </select>
                 </label>
+              )}
+              {standard && (
+                <div className="reportActions">
+                  <button className="link" onClick={() => desk(true)}>
+                    Import CSV
+                  </button>
+                  {campus && (
+                    <button className="link" onClick={() => guide(true)}>
+                      90-second tour
+                    </button>
+                  )}
+                </div>
               )}
               <Report
                 key={dataset.id}

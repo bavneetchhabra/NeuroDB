@@ -101,6 +101,7 @@ def check_reports(test, client, owner, reader, key, other):
     request = dict(template="Q1", city="Pune", dataset_id=str(other))
     changed = run(**request, version_no=1)
     test.assertEqual(changed["observed_rows"][0]["total_paise"], 1060000)
+    test.assertEqual(changed["original_total_paise"],1000000)
     test.assertEqual(changed["omitted_paise"], 100123)
     test.assertEqual(run(**request)["observed_rows"], first["observed_rows"])
     test.assertEqual(run()["observed_rows"], by_city["observed_rows"])

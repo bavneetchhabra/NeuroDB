@@ -577,9 +577,9 @@ try {
   })
   await p.locator('.actions .glass').click()
   await p.getByRole('alert').waitFor()
-  await p.locator('.link').click()
+  await p.getByRole('button', { name: 'Retry', exact: true }).click()
   await p.getByText('No datasets yet.', { exact: false }).waitFor()
-  await p.locator('.link').click()
+  await p.getByRole('button', { name: 'reload', exact: true }).click()
   await p.locator('.results').waitFor()
   await p.route('**/runs?*', (route) =>
     route.fulfill({ json: { cities: [], merchants: [], sql: {} } }),
@@ -600,7 +600,7 @@ try {
   done()
   await p.getByRole('alert').waitFor()
   await p.unroute('**/runs')
-  await p.locator('.link').click()
+  await p.getByRole('button', { name: 'Retry', exact: true }).click()
   await p.locator('.results').waitFor()
   await p.route('**/scenarios?*', (route) =>
     route.fulfill({ status: 503, json: { message: 'Try again' } }),
@@ -620,7 +620,7 @@ try {
       },
     })
   })
-  await p.locator('.link').click()
+  await p.getByRole('button', { name: 'Retry', exact: true }).click()
   await p.getByText('Search limit reached').waitFor()
   assert.equal(await p.locator('.estimate,.worlds').count(), 0)
   await p.locator('.analysisToggle button').click()

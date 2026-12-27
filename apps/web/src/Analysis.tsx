@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Compatibility } from './Compatibility'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, money } from './client'
 import type { Run } from './Workspace'
 
+const Relationships = lazy(() => import('./Relationships'))
 type Candidate = {
   order_id: string
   city: string
@@ -35,8 +37,12 @@ export type Finding = {
   }
 }
 type Bounds = [number, number]
-type Scenario = { links: Record<string, string>; cities: Record<string, number>; total_paise: number }
-type Proof = {
+type Scenario = {
+  links: Record<string, string>
+  cities: Record<string, number>
+  total_paise: number
+}
+export type Proof = {
   state: 'complete' | 'unresolved' | 'too_large'
   rules_version: string
   conflicts: string[]
@@ -101,13 +107,15 @@ function FindingRow({ finding: f }: { finding: Finding }) {
                   {1 +
                     f.candidates.filter((x) => x.rank_score != null && x.rank_score > c.rank_score!)
                       .length}
-                  {f.candidates.filter((x) => x.rank_score === c.rank_score).length > 1 ? ' (tie)' : ''}
+                  {f.candidates.filter((x) => x.rank_score === c.rank_score).length > 1
+                    ? ' (tie)'
+                    : ''}
                 </small>
               )}
               {c.feasible === false && <span>Ruled out by other links</span>}
               <small>
-                {c.lag_seconds % 60 === 0 ? c.lag_seconds / 60 + ' min' : c.lag_seconds + ' s'} before
-                capture
+                {c.lag_seconds % 60 === 0 ? c.lag_seconds / 60 + ' min' : c.lag_seconds + ' s'}{' '}
+                before capture
               </small>
             </li>
           ))}
@@ -139,10 +147,12 @@ function FindingRow({ finding: f }: { finding: Finding }) {
       <details>
         <summary>Source evidence · {e.provider_ref}</summary>
         <p>
-          {e.merchant} · {e.captured_at.replace('T', ' ').replace('+00:00', ' UTC')} · Observed order{' '}
-          {e.observed_order_id ?? 'missing'}
+          {e.merchant} · {e.captured_at.replace('T', ' ').replace('+00:00', ' UTC')} · Observed
+          order {e.observed_order_id ?? 'missing'}
         </p>
-        {e.effective_order_id !== e.observed_order_id && <p>Reviewed order {e.effective_order_id}</p>}
+        {e.effective_order_id !== e.observed_order_id && (
+          <p>Reviewed order {e.effective_order_id}</p>
+        )}
         {e.order_amount_paise !== undefined && (
           <p>
             Order for {money(e.order_amount_paise)} · {e.order_merchant} · {e.ordered_at}
@@ -150,8 +160,8 @@ function FindingRow({ finding: f }: { finding: Finding }) {
         )}
         {f.kind === 'missing_link' && (
           <p>
-            Only unassigned orders with the same merchant and amount, placed 0–30 minutes before capture,
-            qualify. City is unrestricted.
+            Only unassigned orders with the same merchant and amount, placed 0–30 minutes before
+            capture, qualify. City is unrestricted.
           </p>
         )}
         {!!e.occupied?.length && <p>Already assigned · {e.occupied.join(', ')}</p>}
@@ -220,6 +230,8 @@ function Breakdown({
   offset: number
   step: (n: number) => void
 }) {
+  const [first, jump] = useState(0)
+  const [map, toggle] = useState(false)
   const [view, show] = useState('Evidence')
   const c = proof.coverage,
     summary = proof.conditional
@@ -318,6 +330,16 @@ function Breakdown({
           )}
         </div>
       )}
+      <div className="tools">
+        <button aria-expanded={map} onClick={() => toggle(!map)}>
+          {map ? 'Hide relationships' : 'Explore relationships'}
+        </button>
+      </div>
+      {map && (
+        <Suspense fallback={<p role="status">Loading graph…</p>}>
+          <Relationships key={offset} {...{ run, proof, findings, offset }} />
+        </Suspense>
+      )}
       <div className="switcher">
         {tabs.map((t) => (
           <button type="button" key={t} aria-pressed={t === view} onClick={() => show(t)}>
@@ -328,11 +350,24 @@ function Breakdown({
       {view === 'Evidence' ? (
         <>
           <h4>Payment evidence</h4>
-          {findings.map((f) => (
+          {findings.length > 20 && (
+            <div className="tools">
+              <button disabled={!first} onClick={() => jump(first - 20)}>
+                Earlier issues
+              </button>
+              {first + 1}–{Math.min(first + 20, findings.length)} of {findings.length}
+              <button disabled={first + 20 >= findings.length} onClick={() => jump(first + 20)}>
+                Later issues
+              </button>
+            </div>
+          )}
+          {findings.slice(first, first + 20).map((f) => (
             <FindingRow key={f.id} finding={f} />
           ))}
           {!findings.length && (
-            <p>{summary ? 'No issues detected by these rules.' : 'No individual findings available.'}</p>
+            <p>
+              {summary ? 'No issues detected by these rules.' : 'No individual findings available.'}
+            </p>
           )}
         </>
       ) : (
@@ -358,7 +393,15 @@ function Breakdown({
   )
 }
 
-export function Analysis({ run, children }: { run: Run; children: ReactNode }) {
+export function Analysis({
+  run,
+  children,
+  imported,
+}: {
+  imported?: boolean
+  run: Run
+  children: ReactNode
+}) {
   const [result, set] = useState<{ proof: Proof; findings: Finding[]; offset: number }>()
   const [pending, wait] = useState(false),
     [error, fail] = useState(''),
@@ -399,17 +442,25 @@ export function Analysis({ run, children }: { run: Run; children: ReactNode }) {
   const missingScores = result?.findings.some((f) => f.candidates.some((c) => c.rank_score == null))
   return (
     <>
-      <div className="modelFlag">
-        {run.model_versions?.pair_ranker && !missingScores ? (
-          <>
-            <b>Rules + XGBoost</b>Advisory ranking · {run.model_versions.pair_ranker.slice(0, 8)}
-          </>
-        ) : (
-          <>
-            <b>Rules only</b>Ranking model unavailable. All eligible orders remain visible.
-          </>
-        )}
-      </div>
+      {run.compatibility ? (
+        <Compatibility data={run.compatibility} run={run.id} />
+      ) : (
+        <div className="modelFlag">
+          {run.model_versions?.pair_ranker && !missingScores ? (
+            <>
+              <b>Rules + XGBoost</b>Advisory ranking · {run.model_versions.pair_ranker.slice(0, 8)}
+            </>
+          ) : (
+            <>
+              <b>Rules only</b>
+              {imported
+                ? 'CSV imports use deterministic matching.'
+                : 'Ranking model unavailable.'}{' '}
+              All eligible orders remain visible.
+            </>
+          )}
+        </div>
+      )}
       <div className="analysisToggle">
         <button
           className="glass"

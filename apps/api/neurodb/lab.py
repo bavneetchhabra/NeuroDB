@@ -221,7 +221,7 @@ def timed_insert(ddl, schemas, params, seed):
     prices = [rng.choice((19900, 49900, 99900)) for _ in range(PAIRS)]
     insert = text(
         """INSERT INTO capture
-        SELECT :dataset_id, 'write-' || (:offset_id+i), :vendor, 'ref-' || (:offset_id+i),
+        SELECT :dataset_id, '~lab-write-' || (:offset_id+i), :vendor, 'ref-' || (:offset_id+i),
                 :start_utc + i * interval '1 second', :price, NULL
         FROM generate_series(1,:batch) i"""
     )
@@ -272,13 +272,15 @@ def machine(ddl):
 def benchmark(
     main, request, variant, seed, generator, tick, metrics, *, projection=None
 ):
-    allowed = ("campus-v1", "scale-v1") if projection is None else ("research-v1",)
+    allowed = ("campus-v1", "scale-v1", "csv-v1") if projection is None else ("research-v1",)
     if VARIANTS[request.template] != variant or generator not in allowed:
         raise LabError("unsupported_snapshot")
     params = request.model_dump(exclude_none=True)
     sql = SQL[request.template]
     metrics.update(
         protocol="querymind-v1",
+        query=sql,
+        index_sql=INDEXES[variant],
         parameters=request.model_dump(mode="json", exclude_none=True),
         seed=seed,
         generator=generator,

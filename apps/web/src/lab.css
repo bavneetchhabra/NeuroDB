@@ -116,3 +116,58 @@
     gap: 6px;
   }
 }
+.performance h4 {
+  font-size: 21px;
+}
+.history select {
+  max-width: 100%;
+  width: 100%;
+}
+.trialPlot {
+  display: block;
+  width: 100%;
+  background: #f4f7ff;
+  border-radius: 10px;
+  cursor: crosshair;
+}
+.performance input[type='range'] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--ink);
+}
+.planTree,
+.planTree ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.planTree ul {
+  margin-left: 6px;
+  padding-left: clamp(5px, 1vw, 14px);
+  border-left: 1px solid var(--line);
+}
+.planTree button {
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--field);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.planTree button[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+.planTree small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.history {
+  min-width: 0;
+}
+.performance .tools button[aria-pressed='false'] {
+  text-decoration: none;
+  opacity: 1;
+}

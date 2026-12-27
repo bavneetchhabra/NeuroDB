@@ -200,6 +200,8 @@ def challenge_routes(engine):
             city, case, _, generator = load_round(db, run_id, seed)
         if case["state"] == "complete" and selection.payment_id not in questions(case):
             raise ReportError("Choose an available payment.")
+        if generator=="csv-v1" and selection.mode=="demo" and case["state"]=="complete":
+            selection=Check(mode="hypothetical",payment_id=selection.payment_id,order_id=questions(case)[selection.payment_id][0])
         return compare(case, city, selection, demo_evidence(case, generator, seed))
 
     return router

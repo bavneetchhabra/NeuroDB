@@ -1,3 +1,4 @@
+import { ExplainResearch } from './Explanations'
 import { Evidence } from './Evidence'
 import { Training } from './Training'
 import { useEffect, useRef, useState } from 'react'
@@ -12,9 +13,10 @@ type Report = {
   fixture: number
   salt?: { train: number; validation: number; items: number } | null
 }
-const published = import.meta.glob<Report>('./research.local.json', { eager: true, import: 'default' })[
-  './research.local.json'
-]
+const published = import.meta.glob<Report>('./research.local.json', {
+  eager: true,
+  import: 'default',
+})['./research.local.json']
 const fmt = new Intl.NumberFormat('en-US')
 const total = (counts: Counts) => counts.train + counts.validation + counts.test
 const datasets = [
@@ -61,8 +63,8 @@ export function Research({ back }: { back: () => void }) {
         Dataset sources
       </h2>
       <p>
-        Masked links are simulated errors. Each seed changes which links are hidden. Synthetic counts
-        include injected retries.
+        Masked links are simulated errors. Each seed changes which links are hidden. Synthetic
+        counts include injected retries.
       </p>
       {seeds.length > 0 && (
         <label className="researchSeed">
@@ -95,13 +97,16 @@ export function Research({ back }: { back: () => void }) {
                 </h3>
                 {description}
                 <small>
-                  {info.license} · {info.version.length > 12 ? info.version.slice(0, 8) : info.version}
+                  {info.license} ·{' '}
+                  {info.version.length > 12 ? info.version.slice(0, 8) : info.version}
                 </small>
               </div>
               {key === 'salt' && published?.salt ? (
                 <div className="sample">
                   <b>{fmt.format(published.salt.train + published.salt.validation)} documents</b>
-                  <small>{fmt.format(published.salt.items)} line items · Official test excluded</small>
+                  <small>
+                    {fmt.format(published.salt.items)} line items · Official test excluded
+                  </small>
                   <SplitCounts
                     splits={{ train: published.salt.train, validation: published.salt.validation }}
                   />
@@ -146,6 +151,7 @@ export function Research({ back }: { back: () => void }) {
           <b>{published ? published.fixture + ' payments' : 'Teaching only'}</b>
         </div>
       </section>
+      <ExplainResearch />
       <Evidence />
       <Training seed={seed} />
       <button className="link" onClick={back}>

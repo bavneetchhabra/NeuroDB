@@ -69,7 +69,9 @@ function History({ values, metric }: { values: number[]; metric: string }) {
   const lo = Math.min(...values)
   const high = Math.max(...values)
   const points = values
-    .map((y, i) => [(i * 300) / (values.length - 1), 3 + (50 * (high - y)) / (high - lo || 1)].join(','))
+    .map((y, i) =>
+      [(i * 300) / (values.length - 1), 3 + (50 * (high - y)) / (high - lo || 1)].join(','),
+    )
     .join(' ')
   return (
     <details>
@@ -158,7 +160,18 @@ function Comparison({ r }: { r: Fit }) {
       {r.validation_pairs !== undefined && (
         <p>{format(r.validation_pairs)} candidates in validation · ties share credit</p>
       )}
-      <div className="micro">{labels[metric]}</div>
+      <div
+        className="micro"
+        title={
+          metric === 'mrr'
+            ? 'MRR · Mean of reciprocal ranks. Missing targets earn zero.'
+            : metric === 'mae_ms'
+              ? 'MAE · Mean absolute prediction error in milliseconds.'
+              : undefined
+        }
+      >
+        {labels[metric]}
+      </div>
       {models.map((m, i) => (
         <div className="fitBar" key={m}>
           <span>{name(m)}</span>
@@ -185,7 +198,9 @@ function Comparison({ r }: { r: Fit }) {
           </div>
         ))}
       </details>
-      {r.history && <History values={r.history} metric={runtime ? 'RMSE on log time' : 'log loss'} />}
+      {r.history && (
+        <History values={r.history} metric={runtime ? 'RMSE on log time' : 'log loss'} />
+      )}
     </section>
   )
 }
@@ -202,8 +217,8 @@ export function Training({ seed }: { seed: string }) {
           <div className="micro">Validation only · Seed {seed || 42}</div>
           <p className="fitId">Run {report.id}</p>
           <p>
-            Compare methods within each task. Amount stress multiplies 1% of values by ten. Constructor
-            links use earlier races only. These scores use validation data only.
+            Compare methods within each task. Amount stress multiplies 1% of values by ten.
+            Constructor links use earlier races only. These scores use validation data only.
           </p>
           {report.records
             .filter((r) => r.seed === Number(seed || 42) || r.task === 'runtime')
@@ -211,8 +226,8 @@ export function Training({ seed }: { seed: string }) {
               <Comparison r={r} key={r.task + r.source} />
             ))}
           <p>
-            QueryMind compares predictions against measured PostgreSQL times. Each dataset has a separate
-            fit. Timings depend on this machine and workload.
+            QueryMind compares predictions against measured PostgreSQL times. Each dataset has a
+            separate fit. Timings depend on this machine and workload.
           </p>
         </>
       )}

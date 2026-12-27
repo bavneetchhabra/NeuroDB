@@ -8,7 +8,8 @@ def at_budget(labels, scores, rate=0.05):
     from sklearn.metrics import average_precision_score
 
     if (
-        len(labels) != len(scores)
+        not 0 < rate <= 1
+        or len(labels) != len(scores)
         or not labels
         or not any(labels)
         or not all(isfinite(v) for v in scores)
@@ -71,6 +72,8 @@ def rank_credit(keys, scores, target):
 def ranking(rows, scores, answers):
     from collections import defaultdict
 
+    if not rows:
+        raise ValueError("No ranking queries")
     groups = defaultdict(list)
     for row, values in zip(rows, scores, strict=True):
         credit = rank_credit(row["candidates"], list(values), answers[row["event"]])

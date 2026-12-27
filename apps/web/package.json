@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "5.3.1",
+    "cytoscape": "3.35.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

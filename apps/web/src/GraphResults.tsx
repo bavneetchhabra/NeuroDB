@@ -24,9 +24,10 @@ type Report = {
   selection: Record<Source, Choice>
 }
 
-const published = import.meta.glob<Report>('./graph.local.json', { eager: true, import: 'default' })[
-  './graph.local.json'
-]
+const published = import.meta.glob<Report>('./graph.local.json', {
+  eager: true,
+  import: 'default',
+})['./graph.local.json']
 const methods: Method[] = ['baseline', 'xgboost', 'graph']
 const percent = (v: number) => (v * 100).toFixed(2) + '%'
 
@@ -73,8 +74,8 @@ function Validation({ fit, choice }: { fit: Fit; choice: Choice }) {
         MRR.
       </p>
       <p>
-        Seed {fit.seed} · {fit.supervised} of {fit.train} training queries had a candidate match. All{' '}
-        {fit.validation} validation queries count.
+        Seed {fit.seed} · {fit.supervised} of {fit.train} training queries had a candidate match.
+        All {fit.validation} validation queries count.
       </p>
       <dl className="graphStats">
         <div>
@@ -115,7 +116,7 @@ function Validation({ fit, choice }: { fit: Fit; choice: Choice }) {
                 <strong>{percent(fit.scores[m].recall3)}</strong>
               </div>
               <div className="resultHead">
-                <span>MRR</span>
+                <span title="Mean reciprocal rank · higher is better">MRR</span>
                 <strong>{fit.scores[m].mrr.toFixed(4)}</strong>
               </div>
             </div>
@@ -145,7 +146,10 @@ function Validation({ fit, choice }: { fit: Fit; choice: Choice }) {
             stroke="currentColor"
           />
         </svg>
-        <table className="epochTable" aria-label="Measured GraphSAGE training loss and validation MRR">
+        <table
+          className="epochTable"
+          aria-label="Measured GraphSAGE training loss and validation MRR"
+        >
           <thead>
             <tr>
               <th>Epoch</th>
@@ -176,7 +180,9 @@ function Validation({ fit, choice }: { fit: Fit; choice: Choice }) {
 export function GraphResults({ run, seed }: { run: string; seed: number }) {
   const data = published?.schema === 'graph-v1' && published.s07 === run ? published : undefined
   if (!data)
-    return <p>GraphSAGE comparison pending for this baseline run. Existing rankings remain available.</p>
+    return (
+      <p>GraphSAGE comparison pending for this baseline run. Existing rankings remain available.</p>
+    )
   return (
     <div className="graphResults">
       <h3>GraphSAGE comparison</h3>
@@ -191,8 +197,8 @@ export function GraphResults({ run, seed }: { run: string; seed: number }) {
           <Validation fit={r} choice={data.selection[r.source]} key={r.source + '-' + seed} />
         ))}
       <p>
-        GraphSAGE timings use one CPU thread. Inference is the warm batch time per query, excluding graph
-        construction. Memory is the peak for the whole training process.
+        GraphSAGE timings use one CPU thread. Inference is the warm batch time per query, excluding
+        graph construction. Memory is the peak for the whole training process.
       </p>
     </div>
   )

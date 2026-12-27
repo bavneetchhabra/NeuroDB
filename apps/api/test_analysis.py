@@ -64,7 +64,36 @@ def check_analysis(test, client, reader, key, other):
     )
     test.assertEqual(client.get(url + "?limit=101").status_code, 422)
     test.assertEqual(client.get(path).json()["conditional"], a["conditional"])
+    example = client.get(path + "/example").json()
+    test.assertIn(example["payment"], ["P2", "P3"])
+    test.assertEqual(example["first"], "2026-11-12")
+    graph = path + "/relationships"
+    test.assertEqual(len(client.get(graph).json()["rows"]), 5)
+    test.assertEqual(
+        client.get(graph + "?search=O5").json()["rows"][0]["payment_id"], "P3"
+    )
+    for oid, expected in [("O4", 1160000), ("O5", 1100000)]:
+        preview = client.get(graph + "?search=P3&order=" + oid).json()["preview"]
+        test.assertEqual(
+            (preview["min_paise"], preview["max_paise"]), (expected, expected)
+        )
+    test.assertEqual(client.get(graph + "?search=P2&order=O5").status_code, 422)
+    test.assertEqual(client.get(url).json(), a)
     findings = client.get(path + "/findings").json()
+    explanation = path + "/explanation?payment=P3&order=O4"
+    if any(c.get("rank_score") is not None for f in findings for c in f["candidates"]):
+        with patch("neurodb.explanations.COVERS", Path("/missing-covers")):
+            test.assertEqual(client.get(explanation).status_code, 409)
+        if Path("/app/neurodb/covers.local.json").exists():
+            local = client.get(explanation).json()
+            test.assertAlmostEqual(
+                local["base"] + sum(local["effects"]), local["output"]
+            )
+    else:
+        test.assertEqual(client.get(explanation).status_code, 404)
+    test.assertEqual(
+        client.get(path + "/explanation?payment=P3&order=O1").status_code, 404
+    )
     response = client.get(path + "/evidence")
     test.assertIn("attachment", response.headers["content-disposition"])
     bundle = response.json()

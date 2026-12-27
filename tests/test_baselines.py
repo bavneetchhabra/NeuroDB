@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+
 from datetime import datetime
 from pathlib import Path
 
@@ -131,3 +132,10 @@ class Baselines(unittest.TestCase):
         self.assertNotIn("private_truth", redact(base))
         with self.assertRaises(ValueError):
             redact(dict(base, source="salt"))
+
+
+class InvalidEvaluation(unittest.TestCase):
+    def test_empty_ranking(self):
+        from experiments.validation import ranking
+        with self.assertRaises(ValueError):
+            ranking([], [], {})

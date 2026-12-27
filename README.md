@@ -42,6 +42,21 @@ Open [the dashboard](http://127.0.0.1:8000/), choose **Try the challenge**, chec
 
 The app runs locally with synthetic data and rule-based suggestions. The initial setup downloads dependencies. No model weights, third-party datasets or account credentials are required for the demo.
 
+## Explore the local application
+
+Choose **Open report → 90-second tour** for a guided Campus Store case. Start from the stored join, compare possible links, check a receipt and inspect a real query plan. The tour uses version zero even after later approvals.
+
+- **Analyze payments → Explore relationships** opens a draggable Cytoscape graph and matching table. Preview a candidate without approving it. **Explain prediction** compares signed contributions when the local ranker and its matching SHAP export are installed.
+- **Import CSV** provides two templates, column mapping and a validation report. Use de-identified data on a trusted machine. Local API reads are open. **Try Sample Dataset** loads six synthetic examples. **AI Compatibility** checks mapped fields, receipt assumptions, model versions and drift. Eligible imports can use Isolation Forest and XGBoost with live SHAP explanations. Rules remain available on every valid import. Uploads never enter training. See [CSV limits and archival](docs/guide.md#import-local-csv-files).
+- **QueryMind → Explore historical trials** opens a read-only comparison. On a fresh installation run `make generate ORDERS=10000` and `make benchmark` after `make demo` to collect real measurements. Visitors can inspect those results without entering a credential.
+- **Research → Explain predictions** shows separate synthetic validation examples for ranking, anomaly detection and runtime prediction. [Reproduce the SHAP export](docs/reproduction.md#explain-the-saved-models). The core workflow runs with no research artifacts.
+
+### Optional CSV inference
+
+With a trusted S07 run already installed, run `make explain`, `make csv-models` and `make web`. Upgrade an existing database with `make migrate` and restart the API. Open **Import CSV → Try Sample Dataset → Preview CSV** with the local operator token. Expand a model to see its requirements. The two live models offer advice only. Missing exports leave deterministic reports available. QueryMind measurements and offline GraphSAGE evaluation remain separate.
+
+See the [inference API](docs/architecture.md#csv-inference-api), [model requirements](docs/architecture.md#receipt-model-requirements) and [drift checks](docs/architecture.md#drift-checks).
+
 ## How it works
 
 | Component | Design |

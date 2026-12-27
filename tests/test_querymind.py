@@ -31,6 +31,8 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(decide(m)["decision"], "keep baseline")
         m["reads"] = phase(10, 8)
         self.assertEqual(decide(m)["decision"], "consider")
+        for changes in (dict(reads=phase(True,0.5)),dict(build_ms=True),dict(index_bytes=1.5),dict(index_bytes=10**500)):
+            self.assertEqual(decide({**m, **changes})["decision"], "inconclusive")
         for missing in m:
             self.assertEqual(
                 decide({k: v for k, v in m.items() if k != missing})["decision"],

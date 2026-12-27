@@ -9,6 +9,14 @@ flowchart LR
   Browser[React and TypeScript] --> API[FastAPI]
   API --> R[Bound reports and ProofDB]
   R --> D[(PostgreSQL snapshots)]
+  API --> C[CSV validator and operator import]
+  C --> D
+  C --> M[Compatibility and drift]
+  T --> B[Verified numeric exports]
+  B --> M
+  M --> R
+  R --> G[Versioned neighborhood and preview]
+  G --> Browser
   API --> V[Reviewer transaction]
   V --> D
   API --> J[Fixed benchmark queue]
@@ -16,6 +24,8 @@ flowchart LR
   W --> L[(Disposable PostgreSQL lab)]
   W --> J
   O[Observed training splits] --> T[Classical models and GraphSAGE]
+  T --> X[Verified synthetic Tree SHAP summaries]
+  X --> Browser
   T --> S[Validation selection]
   S --> P[Observed predictions]
   P --> E[Offline evaluator]
@@ -26,6 +36,7 @@ flowchart LR
 
 ```mermaid
 erDiagram
+    DATASET ||--o| IMPORT_ARCHIVE : retires
     DATASET ||--|| HEAD : selects
     DATASET ||--|{ DATA_VERSION : versions
     DATASET ||--o{ CUSTOMER : owns
@@ -79,4 +90,85 @@ After two warm-ups per layout, the lab times 30 pairs in alternating order. The 
 
 ## Research boundary
 
-The [research pipeline](reproduction.md) separates observed inputs from private labels. The dashboard receives aggregate reports. Without local model artifacts the application uses deterministic rules. See [validation](validation.md) for model selection and [held-out evaluation](evaluation.md) for measured outcomes.
+The [research pipeline](reproduction.md) separates observed inputs from private labels. The dashboard receives aggregate reports and an optional set of anonymous synthetic validation feature vectors with contributions. Without local model artifacts the application uses deterministic rules. See [validation](validation.md) for model selection and [held-out evaluation](evaluation.md) for measured outcomes.
+
+## Snapshot extensions and local read access
+
+Migration 0006 leaves 0001–0005 intact. The original contract snapshot remains byte-identical to 0001. The current schema adds import_archive with dataset_id as primary key and foreign key to dataset.id, and archived_at as a required timestamp. The role neuro_review can execute two fixed PostgreSQL functions. Their owner privileges are scoped by explicit table names, a fixed search path and revoked public execution. FastAPI verifies the operator credential before use. Database grants alone do not authenticate a browser user.
+
+- POST `/imports` takes a bounded JSON envelope containing two CSV strings and optional field maps. Preview uses no database writes. With commit=true the server revalidates, allocates a fresh UUID and submits typed JSON parameters. The function writes dataset, order-scoped customer placeholders, orders, captures, version zero and head atomically. No incoming text becomes a filename, expression, SQL identifier or command.
+- POST `/datasets/{dataset_id}/archive` locks the head, verifies the CSV generator and current version and appends an archive marker. An advisory transaction lock serializes job creation with archival. API reads check the marker. Existing open pages and exported files may retain previously displayed data.
+- GET `/runs/{run_id}/relationships` joins scoped captures to the pinned resolution and order. It includes relevant out-of-window findings and limits graph neighborhoods. A selected order filters local matchings in memory. A graph world is one feasible assignment. The separate offline PyG graph has typed feature vectors and masked message edges.
+- GET `/runs/{run_id}/explanation` reconstructs the scored pair from saved lag evidence, checks the bundle version, and validates the tree sum against the persisted score. The API uses numeric arrays only. See [model provenance](reproduction.md#explain-the-saved-models).
+- GET `/benchmarks/history` returns up to three recent completed scale-v1 jobs per template with recorded SQL. It checks the fixed variant, recomputes summaries and decision from raw pairs and excludes imports, educational fixtures and incomplete jobs. Read access to an individual active job still follows the local trust boundary. QueryMind operates on isolated copies only.
+
+## CSV inference API
+
+All paths below use the `/api/v1` prefix. See [OpenAPI](../contracts/openapi.json). Migration 0007 adds `import_profile(dataset_id, profile)` with a primary key referencing dataset. The review role has insert and read access. The app role has read access. Earlier migrations, original rows and existing runs are preserved.
+
+| Method and path | Contract |
+| --- | --- |
+| GET `/samples/{name}` | Returns two synthetic CSV strings keyed by orders and payments. Allowed names are compatible, partial, incompatible, missing, retries and unusual. Other names return 404. |
+| POST `/imports?commit=false` | Operator bearer token required. Send orders and payments CSV strings, optional name, mapping, domain, unit and mode. Returns files, errors, invalid count, warnings and compatibility. No scoring or writes. |
+| POST `/imports?commit=true` | Repeat the envelope with a valid name. Rechecks all input and inserts the profile and snapshot atomically. Returns the dataset ID. Invalid rows, units or forced unsupported hybrid return 422. |
+| POST `/runs` | Same bound template and filter contract. Imported runs add compatibility with per-model reports, detected schema, requested and effective mode, eligible and active tasks, training run, preprocessing and drift. Active anomaly runs include n, flagged, threshold and top rows sorted by score then ID. Supported ranking groups are pinned to the run. |
+| POST `/runs/{run_id}/scenarios` | Records supported raw margins after deterministic analysis. GET findings exposes rank_score on scored pairs. |
+| GET `/runs/{run_id}/anomaly/{index}` | Zero-based index into that run’s anomaly list. Returns version, values, base, effects, output in path-length units and anomaly score. |
+| GET `/runs/{run_id}/explanation?payment=…&order=…` | Existing pinned pair explanation on the relative tree-sum scale. Both explanation APIs reject absent scores or archived runs with 404 and unavailable matching artifacts with 409. |
+
+The operator supplies `domain` as `receipts`, `other` or `unknown` (default), `unit` as `rupees` (default and only accepted unit), and `mode` as `auto` (default), `rules` or `hybrid`. Mappings use canonical field names as keys and source headers as values within orders and payments. Changing settings requires another preview. The server rejects unknown top-level fields. The request limit is 4,500,000 bytes plus the independent [file limits](guide.md#import-local-csv-files). The Compose API disables access logging and the database client hides bound parameters. Do not use identifying data in a shared installation.
+
+Existing reports keep their stored versions even if the optional exports change.
+
+## Receipt model requirements
+
+The local application can use Isolation Forest to score captures and XGBoost to rank eligible orders. Compatibility checks establish whether the inputs meet the model contract. Accuracy on a new store requires independent labels. GraphSAGE and runtime predictors remain offline.
+
+- Orders require `order_id, merchant_id, amount, currency, city, ordered_at`. Payments require `payment_id, merchant_id, amount, currency, transaction_reference, captured_at`. ML also requires the payment `order_id` column. A blank link represents an observed missing relationship. Omitting the column leaves the analysis on rules.
+- Each source field maps at most once. IDs are case-sensitive strings. Duplicate primary IDs fail validation. Keys group and join observations. Merchant, city, customer and order codes never become arbitrary ordinal categories.
+- Both files use positive INR rupees with up to two decimals. Decimal conversion produces integer paise. A declared minor unit or mapped minor-unit header fails validation. Ambiguous numbers cannot establish a unit by themselves. Check the source before confirming. No currency conversion or inferred rounding.
+- Offset-aware ISO timestamps are normalized to UTC. Exact minute granularity is required for the receipt models. Precise sub-minute timestamps remain valid for rules. Malformed times fail validation. Rows sharing a minute form one batch.
+- Confirm one full capture per order. Mixed currencies, installments, refunds and unrelated domains cannot use the receipt models. Applying receipt rules to a different business process also invalidates their interpretation.
+- Require an original profiled snapshot and at least 30 captures. Withhold both models if over half the values fall outside training log-amount support or over half the captures lack a link to an existing same-merchant order in the allowed window. Individual mismatches, retries and unknown links stay visible. Review warnings even on eligible datasets.
+
+### Feature order
+
+[Shared training code](../apps/api/neurodb/receipt_features.py) builds finite numerical vectors. Validation and the offline exporter check field order. The API uses preprocessing `research-v1/receipt-minute-v1` and numeric bundle format `csv-inference-v1`. Natural logarithms use `log1p`.
+
+| Forest input in training order | Definition before StandardScaler |
+| --- | --- |
+| log_amount | log1p of observed paise |
+| missing_link | 1 for a blank link, otherwise 0 |
+| lag_minutes | Minutes from the referenced visible order to capture. The training representation uses 0 with unknown_lag for absent or future orders. |
+| unknown_lag | 1 when no past or simultaneous linked order is visible |
+| price_disagreement | 1 when a visible linked order differs in price or merchant |
+| same_reference | 1 when the merchant reference occurs more than once through the current minute, including same-minute peers |
+| prior_merchant | log1p of preceding captures for the merchant |
+| recent_30m | Count in the preceding 30 minutes, excluding the current minute |
+| prior_price | log1p of preceding captures at this merchant and amount |
+
+Use the saved training mean and scale, then float32 tree inputs. The 128-tree score is `2^(-mean_path_length / normalizer)` using training sample size and expected leaf corrections. Negative SHAP effects shorten path length and raise the score. The review cutoff is the training 95th percentile, inclusive. A flag asks for inspection.
+
+| XGBoost input in training order | Definition | Checked support |
+| --- | --- | --- |
+| lag_minutes | Minutes from candidate order to capture | 0–30 |
+| candidate_count | Complete comparison size | 2–4 |
+| minutes_after_nearest | Lag minus minimum lag | 0–24 |
+| spread_minutes | Maximum lag minus minimum lag | 0–24 |
+| order_hour | UTC order hour | 0–23 |
+| log_paise | log1p of observed paise | ₹199–₹1,299 before transformation |
+
+[Pair features](../apps/api/neurodb/ranking.py) use float32 split inputs. Compare the as-of training candidate set with the complete DataDNA set after reservations and retry handling, then recheck IDs when recording findings. Any discrepancy or unsupported feature skips the entire group. Tree sums omit the constant intercept. SHAP explains the same relative margin with the base adjusted. A higher margin orders a candidate ahead of a lower one. A tie stays a tie.
+
+### Drift checks
+
+The [drift module](../apps/api/neurodb/drift.py) compares imports with aggregate summaries of the synthetic training split. Each comparison needs at least 30 observations on each side. With fewer observations, the gap remains unverified. A small number of eligible pairs can still receive ranking advice with a warning if the capture and model requirements pass.
+
+| Population | Summary and gap | Review at or above |
+| --- | --- | --- |
+| Nine forest inputs and numerical pair features | Maximum absolute empirical CDF difference at the training minimum, deciles and maximum, with ties collapsed | 0.25 |
+| Pair order hour | Half the sum of absolute frequency differences over 24 UTC hours | 0.25 |
+| Merchant concentration, reused references, exact retries and six-hour UTC shares | Absolute difference in shares | 0.15 |
+| Captures per active UTC day | Absolute difference divided by the training value | 0.50 |
+
+A warning asks the operator to inspect the distribution shift. The sampled CDF can miss changes between cut points. These thresholds give no estimate of prediction accuracy. For setup, see [exporting the saved models](reproduction.md#explain-the-saved-models).

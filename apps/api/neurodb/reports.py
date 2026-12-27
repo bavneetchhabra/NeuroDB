@@ -60,9 +60,11 @@ class Run(BaseModel):
     state: Literal["observed_only","complete","unresolved","too_large"]
     conditional: dict | None = None
     observed_rows: list[dict[str, int | str]]
+    original_total_paise: SafeInt | None = None
     omitted_count: SafeInt
     omitted_paise: SafeInt
     model_versions: dict[str, str]
+    compatibility: dict | None = None
     warnings: list[str]
 
 
@@ -70,6 +72,9 @@ class Catalog(BaseModel):
     cities: list[str]
     merchants: list[str]
     sql: dict[Template, str]
+    imported: bool = False
+    first_day: str | None = None
+    until_day: str | None = None
 
 
 def load_queries():
@@ -97,7 +102,8 @@ WHERE c.dataset_id=:dataset_id AND NOT coalesce(r.excluded,false)
 
 def catalog(db, dataset_id):
     params = {"dataset_id": dataset_id}
-    if not db.scalar(text("SELECT 1 FROM dataset WHERE id=:dataset_id"), params):
+    source = db.scalar(text("SELECT generator_version FROM dataset WHERE id=:dataset_id AND NOT EXISTS (SELECT FROM import_archive a WHERE a.dataset_id=:dataset_id)"), params)
+    if not source:
         raise ReportError("Dataset not found.", 404, "not_found")
     cities = db.scalars(text("""
         SELECT city FROM store_order WHERE dataset_id=:dataset_id
@@ -106,6 +112,9 @@ def catalog(db, dataset_id):
     merchants = db.scalars(text("""
         SELECT DISTINCT merchant FROM capture WHERE dataset_id=:dataset_id ORDER BY merchant
     """), params).all()
+    if source=="csv-v1":
+        first,last=db.execute(text("SELECT min(captured_at AT TIME ZONE 'UTC')::date,max(captured_at AT TIME ZONE 'UTC')::date FROM capture WHERE dataset_id=:dataset_id"),params).one()
+        return Catalog(cities=cities,merchants=merchants,sql=SQL,imported=True,first_day=str(first),until_day=str(min(first+timedelta(days=31),last+timedelta(days=1))))
     return Catalog(cities=cities, merchants=merchants, sql=SQL)
 
 
@@ -139,11 +148,19 @@ def execute(db, request):
     warnings = []
     if count and request.template == "Q1":
         warnings.append("Omissions cover all cities. An unlinked capture has no confirmed city.")
-    ranker = load_ranker()
-    versions = {"pair_ranker": ranker[0]} if ranker else {}
-    run = Run(id=uuid4(), request=request, observed_rows=rows, state="observed_only",
+    compatibility = None
+    if options.imported:
+        from .compatibility import for_run
+        compatibility, versions = for_run(db, request)
+    else:
+        ranker = load_ranker()
+        versions = {"pair_ranker": ranker[0]} if ranker else {}
+    original = None
+    if request.version_no and request.template=="Q1":
+        original = integer(db.scalar(text(SQL["Q1"]), {**params,"version_no":0}))
+    run = Run(original_total_paise=original,id=uuid4(), request=request, observed_rows=rows, state="observed_only",
               omitted_count=integer(count), omitted_paise=integer(amount),
-              model_versions=versions, warnings=warnings)
+              model_versions=versions, compatibility=compatibility, warnings=warnings)
     db.execute(text("""
         INSERT INTO report_run
             (id,dataset_id,version_no,template,params,engine_version,model_versions,result)

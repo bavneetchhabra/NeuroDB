@@ -33,3 +33,12 @@ private_truth/
 # S09 audited local evidence
 /apps/web/src/evidence.local.json
 /apps/web/public/evidence/
+
+# Locally verified SHAP exports
+/apps/web/src/explain.local.json
+/apps/api/neurodb/covers.local.json
+
+# Local session handoff
+/PROGRESS.md
+
+/apps/api/neurodb/csv-*.local.json

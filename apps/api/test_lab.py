@@ -155,6 +155,12 @@ class Laboratory(unittest.TestCase):
         self.assertTrue(all(j["run_id"] == data["run"]["id"] for j in data["jobs"]))
         self.assertIn(self.client.get(path).json(), data["jobs"])
         self.assertTrue(result["equal"])
+        history = self.client.get("/api/v1/benchmarks/history")
+        self.assertEqual(history.status_code, 200)
+        historical = next(r for r in history.json() if r["id"] == path.split("/")[-1])
+        self.assertEqual(historical["metrics"]["reads"], result["reads"])
+        self.assertIn("CREATE INDEX idx_merchant_time", result["index_sql"])
+        self.assertIn("WITH base", result["query"])
         self.assertGreater(result["result_rows"], 1)
         self.assertGreater(result["index_bytes"], 0)
         self.assertIn("features", result["plans"]["b"])
@@ -164,6 +170,48 @@ class Laboratory(unittest.TestCase):
             )
         self.assertEqual(
             self.client.post(path + "/cancel", headers=self.auth).status_code, 409
+        )
+
+    def test_csv_lab_is_private(self):
+        payload = dict(
+            name="Private test",
+            orders="order_id,merchant,city,ordered_at,amount,currency\nO,M,Pune,2025-01-01T01:01:00Z,10,INR",
+            payments="payment_id,merchant,ref,captured_at,order_id,amount,currency\nP,M,A,2025-01-01T01:02:00Z,O,10,INR",
+        )
+        k = self.client.post(
+            "/api/v1/imports?commit=true", json=payload, headers=self.auth
+        ).json()["id"]
+        report = self.client.post(
+            "/api/v1/runs",
+            json=dict(
+                dataset_id=k,
+                version_no=0,
+                template="Q3",
+                merchant="M",
+                start_utc="2025-01-01T00:00:00Z",
+                end_utc="2025-01-02T00:00:00Z",
+            ),
+        ).json()
+        start = "/api/v1/runs/" + report["id"] + "/benchmarks"
+        job = self.client.post(start, json=self.data, headers=self.auth).json()
+        path = "/api/v1/benchmarks/" + job["id"]
+
+        def remove():
+            return self.client.post(
+                "/api/v1/datasets/" + k + "/archive",
+                json=dict(confirm=k, version_no=0),
+                headers=self.auth,
+            )
+
+        self.assertEqual(remove().status_code, 409)
+        metrics = self.finish(path, "complete")
+        self.assertTrue(metrics["equal"])
+        self.assertEqual(metrics["result_rows"], 1)
+        self.assertNotIn(k, self.client.get("/api/v1/benchmarks/history").text)
+        self.assertEqual(remove().status_code, 200)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(
+            self.client.post(start, json=self.data, headers=self.auth).status_code, 404
         )
 
     def test_t21(self):

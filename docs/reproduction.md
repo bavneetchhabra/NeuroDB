@@ -63,3 +63,26 @@ After freezing the graph comparison, run `make evaluate`. It loads the scorer, a
 Open **Research → Blind evaluation**. Change the budget from one check to three, inspect **Two possible worlds** and expand **Held-out results by source**. Open the printable report to save a PDF, or download JSON and the measurements CSV. Files live in the ignored `artifacts/s09/runs/<id>/report/` directory. `make browser` also saves the PDF in `artifacts/s09/`. The report requires the verified research artifacts. The teaching demo works without them.
 
 For a specific SQL run choose **City total → Analyze payments → Download run evidence**. This separate snapshot contains the pinned query, findings, benchmark jobs, versions, assumptions and integer paise. It does not contain blind answers. Keep run exports local because they contain record-level evidence.
+
+## Explain the saved models
+
+Use a trusted local S07 run with the frozen observed inputs and the measured runtime grid still present. From the repository root run
+
+```sh
+.venv-research/bin/python -m pip install -r experiments/requirements.txt
+make explain
+make csv-models
+make research-audit
+```
+
+The export uses SHAP 0.50.0 TreeExplainer with tree-path-dependent background weights. It verifies saved checksums before reading the local sklearn pipeline. Never substitute an externally supplied joblib file. No training, test labels or additional model selection are needed. The script checks feature order, fixed candidate masks and validation runtime rows. Missing inputs fail the optional export while the application continues to serve reports. Regenerate after changing the published models. Build-time data is accepted only for the same published run ID.
+
+- Ranking uses lag minutes, candidate count, minutes after nearest, spread minutes, order hour and log paise. API inference uses float32 split inputs. It drops the classifier intercept because comparisons only need differences. The base is shifted by the same constant. A six-feature exact coalition calculation uses saved child cover to average unknown branches. Each live output must match the run’s stored score. Export compares every validation contribution with TreeExplainer. Results are raw relative scores.
+- Runtime effects sum on the log1p scale. Undo the transform once on the combined output and clamp at zero to recover milliseconds. Use the measured median for comparison. No improvement estimate comes from these effects.
+- Anomaly effects explain expected isolation path length on standardized features. Displayed feature values precede scaling. With training sample size n the higher-is-more-anomalous score is 2 raised to minus the path length divided by the expected unsuccessful search length for n. This nonlinear transformation precludes summing the same contributions directly in score space.
+
+**Research → Explain predictions** shows the first six synthetic pair and anomaly examples and the synthetic validation runtime set. Global bars use mean absolute contributions over all validation inputs for that model. A waterfall accumulates contributions in training column order. Select any bar to inspect its input and signed effect. Download an example with **Export explanation**. The public-facing local interface receives no raw IDs or real-source examples in these exports. GraphSAGE would require relation-aware subgraph masks, checks on removed edges and fidelity tests against the original logits. This implementation makes no GraphSAGE attribution claim.
+
+### Export receipt models for imports
+
+`make csv-models` reads the published synthetic seed 42 checkpoints and frozen inputs, validates checksums and feature order, compares the numeric forest with sklearn and its local explanations with SHAP, and writes two ignored files under apps/api/neurodb. The reference includes training-only summaries, model versions, feature order and a preprocessing fingerprint. The forest contains numeric splits, path corrections, training cover and scaler parameters. Only use trusted locally produced research files. A checksum guards against accidental changes and assumes a trusted manifest. Regenerate these exports and the SHAP assets when changing models or preprocessing. See [model requirements and drift checks](architecture.md#receipt-model-requirements) and [try a synthetic import](guide.md#try-a-synthetic-import).

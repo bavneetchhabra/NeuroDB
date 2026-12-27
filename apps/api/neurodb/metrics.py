@@ -54,6 +54,8 @@ def summarize(pairs):
 
 
 def decide(metrics, limits=LIMITS):
+    if not isinstance(metrics, dict):
+        return dict(decision="inconclusive")
     if metrics.get("equal") is False:
         return dict(decision="invalid")
     try:
@@ -66,9 +68,13 @@ def decide(metrics, limits=LIMITS):
                 if pair["order"] != ("AB" if i % 2 == 0 else "BA"):
                     return dict(decision="inconclusive")
                 times.extend((pair["a"], pair["b"]))
-        if metrics["equal"] is not True or any(
-            not isfinite(t) or t <= 0
-            for t in times + [metrics["build_ms"], metrics["index_bytes"]]
+        if (
+            type(metrics["index_bytes"]) is not int
+            or metrics["equal"] is not True
+            or any(
+                type(t) not in (float, int) or not isfinite(t) or t <= 0
+                for t in times + [metrics["build_ms"], metrics["index_bytes"]]
+            )
         ):
             return dict(decision="inconclusive")
 
@@ -91,5 +97,5 @@ def decide(metrics, limits=LIMITS):
             p95_loss_pct=tail,
             write_loss_pct=writes,
         )
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return dict(decision="inconclusive")

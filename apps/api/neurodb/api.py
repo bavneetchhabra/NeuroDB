@@ -8,6 +8,9 @@ from pydantic import BaseModel, NonNegativeInt
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from neurodb.imports import import_routes
+from neurodb.explanations import explanation_routes
+from neurodb.relationships import relationship_routes
 from neurodb.benchmarks import benchmark_routes
 from neurodb.db import database
 from neurodb.review import review_routes
@@ -50,7 +53,7 @@ def unavailable(request, exc):
 def health() -> Health:
     with engine.connect() as db:
         revision = db.scalar(text("SELECT version_num FROM alembic_version"))
-        if revision != "0005":
+        if revision != "0007":
             raise SQLAlchemyError("Unexpected schema")
         return Health(ready=True, migration=revision)
 
@@ -61,6 +64,7 @@ def datasets(limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0)
         rows = db.execute(text("""
             SELECT d.id, d.name, h.version_no
             FROM dataset d JOIN head h ON h.dataset_id = d.id
+            WHERE NOT EXISTS(SELECT FROM import_archive a WHERE a.dataset_id=d.id)
             ORDER BY d.created_at, d.id LIMIT :limit OFFSET :offset
         """), dict(limit=limit, offset=offset))
         return [Dataset(**row) for row in rows.mappings()]
@@ -75,6 +79,8 @@ def invalid(request, exc):
 
 @app.exception_handler(RequestValidationError)
 def validation(request, exc):
+    if request.url.path.endswith(("/imports","/archive","/relationships")):
+        return invalid(request,ReportError("Check the upload, confirmation or search parameters."))
     if "/benchmarks" in request.url.path:
         return invalid(request, ReportError("Check the benchmark ID and fixed index.",422,"invalid_job"))
     if request.url.path.endswith(("/review","/restore","/history")):
@@ -104,8 +110,19 @@ def get_run(run_id: UUID) -> Run:
         return saved(db, run_id, required=False)[0]
 
 
+@app.get("/api/v1/samples/{name}", operation_id="csvSample")
+def csv_sample(name: str) -> dict[str, str]:
+    from .csv_samples import sample, NAMES
+    if name not in NAMES:
+        raise ReportError("Unknown synthetic sample.", 404, "not_found")
+    return sample(name)
+
+
 app.include_router(benchmark_routes(engine))
 app.include_router(review_routes(engine, review_engine))
 app.include_router(routes(engine))
 app.include_router(challenge_routes(engine))
+app.include_router(relationship_routes(engine))
+app.include_router(import_routes(review_engine))
+app.include_router(explanation_routes(engine))
 app.mount("/", StaticFiles(directory="/web", html=True), name="dashboard")

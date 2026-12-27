@@ -70,12 +70,28 @@ The score measures how much uncertainty a receipt removes even under its least h
 
 ## Approve and restore a change
 
-The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN authorizes QueryMind trials. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
+The local reviewer uses REVIEWER_TOKEN from the ignored .env file. OPERATOR_TOKEN authorizes QueryMind trials, CSV previews, imports and archival. Keep both private. Enter credentials only in the password field. Reasons and evidence references appear in history.
 
 1. Use **City total → Pune → Review** on the original teaching case. Select P3 and **Approve**, then O4. The proposed join moves from ₹10,000 to ₹10,600. P2 remains unlinked, so the full conditional total of ₹11,600 is still a separate result.
 2. Enter a synthetic receipt reference, a reason and the reviewer token. Choose **Approve change** to rerun the report on the new version. Approving P5 instead excludes only the retry. The original capture remains intact. **Defer** leaves a finding open and **Reject** closes that finding. Both leave the head unchanged.
 3. Open **Timeline**, compare the original and approved versions and follow the original run link. Choose version 0, enter a restore reason and token, then restore. This creates another version. The previous decisions and runs remain available.
 4. For a repeatable rehearsal without changing demo versions run `make review-browser`. It uses an isolated temporary PostgreSQL instance. Run the original challenge on an unmodified teaching dataset. Use `make reset` to add another dataset if needed.
+
+## Import local CSV files
+
+1. Select **Import CSV**, download the orders and payments templates, then drop or browse for two UTF-8 comma-separated files. Filenames remain in the browser. Use an operator credential from the local .env. Do not use confidential data on a shared machine.
+2. Choose **Preview CSV**. The first five records, inferred types and counts appear before the mapping. Check automatic matches, override columns, then choose **Validate mapping**. The server repeats validation when importing. The UI lists up to 25 errors and marks bad sample cells.
+3. Orders require order_id, merchant_id, amount, currency, city and ordered_at. Payments require payment_id, merchant_id, transaction_reference, amount, currency and captured_at. The payment order_id may be absent or blank. A supplied unknown ID remains observable as a conflict. Keep timestamps such as `2026-02-01T13:30:00+05:30` or `2026-02-01T08:00:00Z`. Use positive INR amounts in rupees with up to two decimals.
+4. Each file allows 1 MiB, 5,000 data rows, 32 columns and 128 characters per cell. Source IDs use up to 64 ASCII letters, digits, dots, hyphens, underscores or colons, starting with a letter or digit. Duplicate primary IDs, formula prefixes and control characters fail validation. To bound dense inputs the validator also caps eligible time-window pairs at 50,000 and repeated merchant references or repeated order targets at 256.
+5. Name the dataset and choose **Import and analyze**. The initial report covers at most 31 UTC days. Choose **Analyze payments** to compute the proof. The templates produce ₹500.50 joined for Pune and a conditional ₹500.50–₹1,200.50. Switch templates for the grouped report and ledger. **Load interesting example** tests a flagged payment against its actual day. The automatic search is limited to 50,000 rows per table.
+6. Imported challenges use hypothetical receipts. The initial answer is the first feasible order ID for the visitor’s choice. Alternative answers are available after selection. Actual review requires independent evidence and the reviewer credential. Versioned city reports compare the original join with the approved join over identical parameters.
+7. To retire the selected import, return to **Import CSV → Remove current import**, enter the operator token and exact display name, check the selected UUID and choose **Archive dataset**. The API checks the UUID and head version and rejects active jobs. This removes access through the app. It retains the source and audit history on disk. There is no permanent erasure or unarchive command.
+
+## Explore the graph
+
+Choose **Analyze payments → Explore relationships**. Search an exact payment or order ID or focus a finding. Up to six payments appear per page. On phones choose a payment or show its neighborhood. Drag nodes, zoom, fit, reset or enter fullscreen. Toggle labels in the legend to filter the canvas. The table stays available without the canvas and selects payments by keyboard. Solid edges show stored relationships. Dashed edges show missing or proposed links. Review overrides are marked approved. An exact retry points to its retained capture. Candidate scores never remove options.
+
+Select a world from the current ProofDB page. Select P3, preview O4 and then O5, and compare the Pune bounds. Neither preview changes stored assignments. For a new page of worlds, use **ProofDB · Scenarios** below the graph. Exact previews need a complete city proof. Other reports still provide the relationship view.
 
 ## Benchmark an index
 
@@ -122,3 +138,28 @@ Run the portable suite with Python 3.12 or newer. The database suite creates iso
 `make release` reads a clean Git commit and creates a source ZIP and SHA-256 file under `artifacts/s10/`. It checks approved paths, screenshot digests, required source files and known credential patterns. Review changes before sharing. Keep local credentials, datasets, weights and private evaluation files outside the repository.
 
 See the [CI workflow](../.github/workflows/foundation.yml), [architecture](architecture.md) and [research setup](reproduction.md).
+
+## Read the benchmark dashboard
+
+Choose **QueryMind → Explore historical trials**. Empty history requires a generated synthetic dataset and a measured trial. Historical Q1, Q2 and Q3 entries retain their own dates and filters. Return to the live lab and enter the operator token only to run or cancel a new trial. A successful result includes the fixed SQL, index DDL, configuration, samples and plans in a downloadable JSON file. Review any report before sharing, particularly when its parameters came from an import.
+
+The read timer includes fetching rows. Each side receives two excluded warm-ups and thirty alternating measured pairs. Writes use separate committed batches. Warm buffers and host load affect the result. Use the slider to inspect each pair, P50 and nearest-rank P95, eight equal-width histogram bins or incremental index storage. Standard deviation uses all thirty observations as the measured population. Speedup is baseline median divided by indexed median. The break-even estimate covers index construction alone. Planner cost has an arbitrary scale. The instrumented plan is a separate execution, and nested node times overlap. The runtime model chart compares saved pre-execution predictions with their matching synthetic validation medians, independently of the selected job.
+
+## Ninety-second walkthrough
+
+From **Open report**, select **90-second tour**. Spend 15 seconds comparing the observed total with omissions, 25 exploring payment P3 and its order alternatives, 30 choosing a receipt and interpreting the remaining range, and 20 reviewing a measured index decision. The steps advance manually. Use **End tour** at any time. The tour reads Campus version zero and creates a pinned run without changing the head.
+
+An honest failure example is P2. Checking it can identify an order yet leave the whole Pune interval unchanged. Both eligible orders lead to the same city. A second failure is an incorrect receipt that excludes the true world. A narrower interval alone cannot establish truth.
+
+### Full local acceptance pass
+
+Use `make test` on disposable PostgreSQL, `make web`, `make demo` and `make browser`. For the additional model-enabled Chrome suite, first publish S07, run `make explain` and `make web`, generate the 10,000-order seed 42 workload and collect all three synthetic trials. Run `make upgrade-browser` with an original Campus Store at the default selection. This uses the two synthetic templates, creates and archives test imports, checks the graph, example finder, SHAP export, tour, history and plans, and writes screenshots to ignored artifacts/upgrade. Use `make review-browser` for the separate disposable approval stack. Use `make lab-browser` to exercise live synthetic trials including cancellation. Each measurement is local and can vary between runs.
+
+## Try a synthetic import
+
+1. Open **Import CSV**. Select **Compatible receipts** and **Try Sample Dataset**. Use the download controls to save either synthetic file. The original two-row template remains available for learning the mapping workflow.
+2. Enter the operator token locally, choose **Preview CSV** and inspect the detected fields. Choose **Validate mapping** after edits. For personal files, verify both amount units and the payment business process. The default unconfirmed domain keeps rules only.
+3. In **AI Compatibility**, expand each model and the distribution comparison. Select Automatic, Rules only or Hybrid. Hybrid requires at least one supported checkpoint. Missing references require the local [model export](reproduction.md#explain-the-saved-models).
+4. Choose **Import and analyze**. Open **Review anomaly scores**, select a payment and choose **Explain anomaly**. Negative path effects increase isolation. Look for independent evidence before drawing a conclusion.
+5. Choose **Analyze payments → Explore relationships**. Select a missing-link finding with ranked options and use **Explain prediction**. Compare the two order margins and their signed feature differences. Check the separate ProofDB range before considering any review decision.
+6. Archive the example after the demonstration. Repeat with **Incompatible** to see why Hybrid is unavailable. For a machine-checked walkthrough use `make csv-browser` on a model-enabled local stack.

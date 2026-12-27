@@ -83,7 +83,7 @@ def saved(db, run_id, required=True):
         text(
             """
         SELECT r.result, a.proof FROM report_run r
-        LEFT JOIN run_analysis a ON a.run_id=r.id WHERE r.id=:id
+        LEFT JOIN run_analysis a ON a.run_id=r.id WHERE r.id=:id AND NOT EXISTS(SELECT FROM import_archive a WHERE a.dataset_id=r.dataset_id)
     """
         ),
         dict(id=run_id),
@@ -135,7 +135,16 @@ def record(db, run_id):
     if inserted is None:
         return saved(db, run_id)[1]
 
-    ranker = load_ranker()
+    ranker = None
+    if run.model_versions.get("pair_ranker"):
+        if run.compatibility is None:
+            ranker = load_ranker()
+        else:
+            from .csv_models import load_models
+            meta, models, _ = load_models()
+            if meta.get("run") == run.compatibility.get("training_run"):
+                ranker = models.get("ranking")
+    groups = (run.compatibility or {}).get("groups", {})
     for item in findings:
         fid = uuid4()
         options = item["candidates"]
@@ -161,9 +170,10 @@ def record(db, run_id):
             ),
         )
         if options:
-            scores = candidate_scores(
-                item, run.model_versions.get("pair_ranker"), ranker
-            )
+            scores = {}
+            if ranker and (run.compatibility is None or
+                groups.get(item["payment_id"]) == sorted(c["order_id"] for c in options)):
+                scores = candidate_scores(item, run.model_versions["pair_ranker"], ranker)
             db.execute(
                 text(
                     """

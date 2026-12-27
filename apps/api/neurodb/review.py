@@ -71,7 +71,9 @@ def head(db, dataset, *, lock=False):
     value = db.scalar(
         text(statement + (" FOR UPDATE" if lock else "")), dict(dataset=dataset)
     )
-    if value is None:
+    if value is None or db.scalar(
+        text("SELECT 1 FROM import_archive WHERE dataset_id=:id"), dict(id=dataset)
+    ):
         raise ReportError("Dataset not found.", 404, "not_found")
     return value
 

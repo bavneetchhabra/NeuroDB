@@ -30,7 +30,8 @@ type Result = {
 }
 type Outcome = Result | { state: 'unresolved' | 'too_large'; reason: string }
 type Choice =
-  { payment_id: string; mode: 'demo' } | { payment_id: string; mode: 'hypothetical'; order_id: string }
+  | { payment_id: string; mode: 'demo' }
+  | { payment_id: string; mode: 'hypothetical'; order_id: string }
 
 function interval(b: Bounds) {
   return b.min_paise === b.max_paise
@@ -48,14 +49,17 @@ function OutcomePanel({ label, check }: { label: string; check: Check | null }) 
           </strong>
           <div className="afterRange">{interval(check)}</div>
           <div>
-            Uncertainty left <b>{money(check.remaining_paise)}</b>
+            <span title="Highest feasible total minus lowest feasible total">Uncertainty left</span>{' '}
+            <b>{money(check.remaining_paise)}</b>
           </div>
           <div>
             Guaranteed reduction <b>{money(check.guaranteed_paise)}</b>
           </div>
         </>
       ) : (
-        <p>No single check guarantees a narrower range. Investigate the remaining links manually.</p>
+        <p>
+          No single check guarantees a narrower range. Investigate the remaining links manually.
+        </p>
       )}
     </div>
   )
@@ -63,9 +67,11 @@ function OutcomePanel({ label, check }: { label: string; check: Check | null }) 
 
 function Explanation({
   result,
+  imported,
   city,
   choose,
 }: {
+  imported?: boolean
   result: Result
   city: string
   choose: (c: Choice) => void
@@ -137,8 +143,8 @@ function Explanation({
             mappings.{' '}
             {changed.map((p) => (
               <span key={p}>
-                {p} goes from {low.links[p]} in {low.cities[p]} to {high.links[p]} in {high.cities[p]}
-                .{' '}
+                {p} goes from {low.links[p]} in {low.cities[p]} to {high.links[p]} in{' '}
+                {high.cities[p]}.{' '}
               </span>
             ))}
             That shifts {city}’s total by {money(high.total_paise - low.total_paise)}.
@@ -160,7 +166,7 @@ function Explanation({
               What if {payment} → {o}?
             </button>
           ))}
-        {hypothetical && (
+        {hypothetical && !imported && (
           <button className="link" onClick={() => choose({ mode: 'demo', payment_id: payment })}>
             Restore demo answer
           </button>
@@ -169,9 +175,10 @@ function Explanation({
       <details>
         <summary>How the comparison works</summary>
         <p>
-          Each side checks one receipt from the same starting case. For each receipt, take the widest
-          range that could remain after any feasible answer. Subtract that width from the starting width.
-          The largest positive reduction wins. Ties go to the first payment ID in alphabetical order.
+          Each side checks one receipt from the same starting case. For each receipt, take the
+          widest range that could remain after any feasible answer. Subtract that width from the
+          starting width. The largest positive reduction wins. Ties go to the first payment ID in
+          alphabetical order.
         </p>
         <ul>
           {result.conditional.assumptions.map((rule) => (
@@ -190,7 +197,15 @@ function obstacle(reason: string | null) {
   return 'The search could not establish a complete set of mappings.'
 }
 
-export function Challenge({ run, exit }: { run: Run; exit: () => void }) {
+export function Challenge({
+  run,
+  exit,
+  imported,
+}: {
+  imported?: boolean
+  run: Run
+  exit: () => void
+}) {
   const [seed, setSeed] = useState<number | null>(null)
   const [round, setRound] = useState<Round>()
   const [outcome, setOutcome] = useState<Outcome>()
@@ -276,10 +291,17 @@ export function Challenge({ run, exit }: { run: Run; exit: () => void }) {
                     {money(outcome.visitor.remaining_paise)} of uncertainty.{' '}
                     {outcome.suggested && 'Suggested check ' + outcome.suggested.payment_id}
                   </span>
-                  <Explanation city={round.city} result={outcome} choose={choose} />
+                  <Explanation
+                    imported={!blind && imported}
+                    city={round.city}
+                    result={outcome}
+                    choose={choose}
+                  />
                 </>
               ) : (
-                <p role="status">Unresolved. {obstacle(outcome.reason)} Review the evidence manually.</p>
+                <p role="status">
+                  Unresolved. {obstacle(outcome.reason)} Review the evidence manually.
+                </p>
               )
             ) : round.state !== 'complete' ? (
               <p role="status">Unresolved. {obstacle(round.reason)} Review the report evidence.</p>
@@ -291,7 +313,8 @@ export function Challenge({ run, exit }: { run: Run; exit: () => void }) {
               <>
                 <p className="gameLead">Which receipt tells you more about {round.city}’s total?</p>
                 <p>
-                  These payments have no order links. Pick one to narrow the range of possible totals.
+                  These payments have no order links. Pick one to narrow the range of possible
+                  totals.
                 </p>
                 <div className="pair tickets">
                   {round.choices.map(({ payment_id, amount_paise }) => (
@@ -311,7 +334,10 @@ export function Challenge({ run, exit }: { run: Run; exit: () => void }) {
                     </button>
                   ))}
                 </div>
-                <p className="gameNote">Synthetic receipts · Your choice won’t change the report.</p>
+                <p className="gameNote">
+                  {imported && !blind ? 'Hypothetical receipts' : 'Synthetic receipts'} · Your
+                  choice won’t change the report.
+                </p>
               </>
             )}
           </>
