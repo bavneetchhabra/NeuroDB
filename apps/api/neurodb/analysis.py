@@ -10,10 +10,11 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from .benchmarks import Job, lookup
-from .proof import analyze, world, RULES
+from .proof import Incomplete, analyze, timer, world, RULES
 from .ranking import candidate_scores, load_ranker
-from .quality import Order, Payment
 from .reports import ReportError, Run
+from .scope import load
+from .snapshot import Snapshot
 
 VERSION = "proof-2"
 DEADLINE = float(os.getenv("ANALYSIS_SECONDS", "2"))
@@ -51,31 +52,7 @@ class Scenarios(BaseModel):
 
 
 def snapshot(db, request):
-    args = request.model_dump(exclude_none=True)
-    rows = db.execute(
-        text(
-            """
-        SELECT c.payment_id, c.merchant, c.provider_ref, c.amount_paise, c.captured_at,
-               c.observed_order_id, r.assigned_order_id
-        FROM capture c LEFT JOIN resolution r ON c.dataset_id=r.dataset_id
-             AND c.payment_id=r.payment_id AND r.version_no=:version_no
-        WHERE c.dataset_id=:dataset_id AND NOT coalesce(r.excluded,false)
-    """
-        ),
-        args,
-    )
-    payments = {r[0]: Payment(*r) for r in rows}
-    rows = db.execute(
-        text(
-            """
-        SELECT order_id, merchant, city, total_paise, ordered_at
-        FROM store_order WHERE dataset_id=:dataset_id
-    """
-        ),
-        args,
-    )
-    orders = {r[0]: Order(*r) for r in rows}
-    return orders, payments
+    return Snapshot(db, request.dataset_id, request.version_no).everything()
 
 
 def saved(db, run_id, required=True):
@@ -101,7 +78,16 @@ def saved(db, run_id, required=True):
 
 def compute(db, request):
     start = monotonic()
-    orders, payments = snapshot(db, request)
+    try:
+        orders, payments = load(
+            Snapshot(db, request.dataset_id, request.version_no),
+            request.start_utc,
+            request.end_utc,
+            request.merchant,
+            timer(DEADLINE),
+        )
+    except Incomplete as exc:
+        return dict(state="unresolved", conflicts=[str(exc)], findings=[], groups=[])
     return analyze(
         orders,
         payments,

@@ -11,8 +11,8 @@ from zipfile import ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 # Only the two visually reviewed synthetic fixtures may ship as images.
 SCREENSHOTS = {
-    "docs/images/receipt-challenge.jpg": "31cede2696069d45bee206fa5b2c46d41de2b9dccc63aad14257f445c44ce676",
-    "docs/images/city-report.jpg": "f437e4a5599fe4117291e0ed506c0b0d0f6bc84389a1c2daae9581badd8db0a6",
+    "docs/images/receipt-challenge.jpg": "6c4b8c01fdbc200f122a2e287ca0bb49345aa6ddbbaaf1d905e1425d3e356b69",
+    "docs/images/city-report.jpg": "40b2d6cbf2e812d74b64647edf56c0a21342ec6105318bbef7d43c7ac1e2ba05",
 }
 ALLOW_JSON = {
     "contracts/golden.json",
@@ -49,6 +49,7 @@ SPECIAL = {
     "docs/datasets.md",
     "docs/evaluation.md",
     "docs/guide.md",
+    "docs/related-work.md",
     "docs/reproduction.md",
     "docs/validation.md",
     "apps/api/Dockerfile",

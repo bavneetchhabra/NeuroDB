@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
-const origin = 'http://127.0.0.1:8000'
+const origin = process.env.NEURODB_URL || 'http://127.0.0.1:8000'
 mkdirSync('artifacts/s16', { recursive: true })
 const credential = readFileSync('.env', 'utf8').match(/^OPERATOR_TOKEN=(.*)$/m)[1]
 const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })

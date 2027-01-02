@@ -1,7 +1,7 @@
 # NeuroDB
 
 [![Build and tests](https://github.com/bavneetchhabra/NeuroDB/actions/workflows/foundation.yml/badge.svg?branch=main)](https://github.com/bavneetchhabra/NeuroDB/actions/workflows/foundation.yml)
-[Quick start](docs/guide.md) · [Architecture](docs/architecture.md) · [API](contracts/openapi.json) · [Evaluation](docs/evaluation.md)
+[Quick start](docs/guide.md) · [Architecture](docs/architecture.md) · [API](contracts/openapi.json) · [Evaluation](docs/evaluation.md) · [Related work](docs/related-work.md)
 
 **Which missing receipt would change your SQL report?** NeuroDB traces payments omitted by a join, computes the totals consistent with the evidence, and recommends the next receipt to check. A reviewer can approve a correction without changing the original data.
 
@@ -42,47 +42,54 @@ Open [the dashboard](http://127.0.0.1:8000/), choose **Try the challenge**, chec
 
 The app runs locally with synthetic data and rule-based suggestions. The initial setup downloads dependencies. No model weights, third-party datasets or account credentials are required for the demo.
 
-## Explore the local application
-
-Choose **Open report → 90-second tour** for a guided Campus Store case. Start from the stored join, compare possible links, check a receipt and inspect a real query plan. The tour uses version zero even after later approvals.
-
-- **Analyze payments → Explore relationships** opens a draggable Cytoscape graph and matching table. Preview a candidate without approving it. **Explain prediction** compares signed contributions when the local ranker and its matching SHAP export are installed.
-- **Import CSV** provides two templates, column mapping and a validation report. Use de-identified data on a trusted machine. Local API reads are open. **Try Sample Dataset** loads six synthetic examples. **AI Compatibility** checks mapped fields, receipt assumptions, model versions and drift. Eligible imports can use Isolation Forest and XGBoost with live SHAP explanations. Rules remain available on every valid import. Uploads never enter training. See [CSV limits and archival](docs/guide.md#import-local-csv-files).
-- **QueryMind → Explore historical trials** opens a read-only comparison. On a fresh installation run `make generate ORDERS=10000` and `make benchmark` after `make demo` to collect real measurements. Visitors can inspect those results without entering a credential.
-- **Research → Explain predictions** shows separate synthetic validation examples for ranking, anomaly detection and runtime prediction. [Reproduce the SHAP export](docs/reproduction.md#explain-the-saved-models). The core workflow runs with no research artifacts.
-
-### Optional CSV inference
-
-With a trusted S07 run already installed, run `make explain`, `make csv-models` and `make web`. Upgrade an existing database with `make migrate` and restart the API. Open **Import CSV → Try Sample Dataset → Preview CSV** with the local operator token. Expand a model to see its requirements. The two live models offer advice only. Missing exports leave deterministic reports available. QueryMind measurements and offline GraphSAGE evaluation remain separate.
-
-See the [inference API](docs/architecture.md#csv-inference-api), [model requirements](docs/architecture.md#receipt-model-requirements) and [drift checks](docs/architecture.md#drift-checks).
+Choose **Open report → 90-second tour** for a guided version of the same case. Start from the stored join, compare the possible links, then check a receipt.
 
 ## How it works
 
-| Component | Design |
+1. **Report.** One of three fixed SQL queries gives the joined total and counts the payments it left out.
+2. **Explain.** NeuroDB counts exact retries once and lists every order each unlinked payment could belong to.
+3. **Bound.** It computes the lowest and highest total that fits the evidence, with each order paid once.
+4. **Check.** It suggests the receipt that is guaranteed to narrow that range most, looking two checks ahead when one is not enough. If neither is guaranteed to help, it says so.
+5. **Correct.** A reviewer approves a link. This saves a new version and leaves earlier reports and the original payments unchanged.
+
+| Part | Design |
 |---|---|
-| [Reports](contracts/queries.sql) | FastAPI binds parameters to three fixed PostgreSQL queries. Each report pins the dataset, version and UTC interval. Money is stored in integer paise. |
-| [DataDNA and ProofDB](docs/architecture.md#reconstruction) | Detect retries and conflicts, build a graph of eligible orders, then enumerate collision-free assignments. An incomplete search withholds exact bounds. |
-| [Review and restore](docs/architecture.md#review-and-restore) | Lock the current version, recheck evidence and append the decision and audit event in one transaction. Restore creates another version. |
-| [QueryMind](docs/guide.md#benchmark-an-index) | A worker compares fixed indexes in a separate PostgreSQL lab. It checks complete results including repetitions, then measures median and p95 latency, write overhead and index size. |
-| [Dashboard](apps/web/src) | React and TypeScript present the SQL, alternatives, reviewer timeline and research results. The interface supports keyboard navigation and six themes. |
+| [Reports](contracts/queries.sql) | Each report pins the dataset, version and UTC interval. Money is stored in integer paise. |
+| [DataDNA and ProofDB](docs/architecture.md#reconstruction) | Small groups of competing payments are listed in full. Larger ones use minimum-cost matching, which gives the same exact range. An incomplete search withholds the range. |
+| [Challenge](docs/guide.md#play-the-one-receipt-challenge) | Compares your receipt with the suggested one and shows two possible worlds. |
+| [Review and restore](docs/architecture.md#review-and-restore) | Rechecks the evidence, then saves the decision and audit event in one transaction. Restore creates another version. |
 
-## What the experiments showed
+The range is only as good as its rules. A payment must match an order's merchant and amount within 30 minutes. See [how this compares with related work](docs/related-work.md).
 
-| Question | Measured result | Limitation |
+## Does it choose the right receipt?
+
+The table shows the average share of the range removed on synthetic cases with an uncertain city total. Higher is better.
+
+| Policy | Blind test, 1 check | Follow-up, 1 check | Follow-up, 3 checks |
+|---|---:|---:|---:|
+| Random receipt | 51.46% | 49.01% | 98.83% |
+| Largest payment first | 45.21% | 42.72% | 98.89% |
+| One-check guarantee | **70.85%** | 69.26% | 79.31% |
+| Two-check look-ahead, used now | Not tested | **76.85%** | **100.00%** |
+
+The blind test had 117 such cases. It showed that the one-check policy can get stuck, so the app now looks two checks ahead. That change was measured on 290 new mixed cases. It is not a second blind test. In a harder set of crowded cases, 34.05% were still unresolved after three checks. [Read the full protocol and results](docs/evaluation.md).
+
+## Supporting work
+
+These parts surround the receipt workflow. The models and index tests cannot change a total or a range, and the demo runs without them.
+
+| Part | Question | Result |
 |---|---|---|
-| Which receipt should we check first? | On 117 ambiguous synthetic cases, the guaranteed-reduction policy removed **70.85%** of interval width with one check versus **51.46%** for random selection. | It abstained on 24 collisions. At three checks, largest-first removed more uncertainty. The app now [looks two checks ahead](docs/evaluation.md#two-check-follow-up), measured separately on new seeds. |
-| Does graph learning help? | On 256 synthetic receipt masks, GraphSAGE achieved mean reciprocal rank **0.7370** versus **0.7347** for nearest time. | Nearest time had slightly higher top-1 accuracy, 48.44% versus 48.25%. |
-| Does an index always help? | Indexed reads were faster in **50 of 60** reserved PostgreSQL comparisons. | Ten were slower. Read gains can also come with unacceptable write costs. |
+| [Ranking models](docs/validation.md#classical-baselines) | Can a model suggest the right order? | On 256 hidden links, GraphSAGE scored a mean reciprocal rank of **0.7370** against **0.7347** for picking the nearest time. Nearest time was slightly better at first choice, 48.44% versus 48.25%. |
+| [QueryMind](docs/guide.md#benchmark-an-index) | Does an index always help? | Reads were faster in **50 of 60** reserved PostgreSQL comparisons and slower in ten. Write costs can outweigh the gain. |
+| [CSV import](docs/guide.md#import-local-csv-files) | Can it analyze other data? | Two mapped files produce the same reports and ranges. A compatibility check decides whether the optional models may advise. |
 
-[Read the evaluation protocol and per-source results](docs/evaluation.md). Interval reduction measures how much uncertainty a check removes. An exact answer is correct only when it also matches independent truth.
+The models were studied on synthetic data, Olist payments and Stanford RelBench Formula 1 records. SAP SALT supplied SQL workloads only. Imported files never enter training. Local API reads are open, so import only de-identified data on a trusted machine. The release excludes raw records, private labels, model checkpoints and local credentials.
 
-## Research datasets
+## Documentation
 
-The offline experiments use seeded synthetic data, Olist payments, Stanford RelBench Formula 1 records and authorized SAP SALT training tables. Tasks differ by source. SALT contributes SQL workloads only. The release excludes raw records, private labels, model checkpoints and local credentials.
-
-- [Data sources, licenses and access](docs/datasets.md)
-- [Reproduction guide](docs/reproduction.md) · [Classical baselines](docs/validation.md#classical-baselines) · [CPU GraphSAGE](docs/validation.md#graphsage)
-- [Installation and troubleshooting](docs/guide.md) · [Testing and packaging](docs/guide.md#testing-and-packaging)
+- [Installation, walkthrough and troubleshooting](docs/guide.md) · [Architecture](docs/architecture.md) · [API](contracts/openapi.json)
+- [Related work](docs/related-work.md) · [Evaluation](docs/evaluation.md) · [Model validation](docs/validation.md)
+- [Data sources, licenses and access](docs/datasets.md) · [Reproduction guide](docs/reproduction.md) · [Testing and packaging](docs/guide.md#testing-and-packaging)
 
 Developed by [Bavneet Singh Chhabra](https://github.com/bavneetchhabra) as a Computer Science Engineering major project.

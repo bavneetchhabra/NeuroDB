@@ -1,4 +1,8 @@
-"""Assess observed, immutable imports. The client cannot supply features or eligibility."""
+"""Assess an import at one reviewed version. The client cannot supply features or eligibility.
+
+An approved link replaces the blank one and an excluded retry disappears, so a corrected
+version is checked and scored as if the file had been right from the start.
+"""
 
 from datetime import datetime, UTC, timedelta
 from . import csv_models, drift, forest
@@ -42,7 +46,7 @@ def project(orders, payments):
 
     observed = [dict(link=o.id, city=o.city, **attrs(o)) for o in orders.values()]
     events = [
-        dict(event=p.id, reference=p.ref, link=p.observed or "", **attrs(p))
+        dict(event=p.id, reference=p.ref, link=p.target or "", **attrs(p))
         for p in payments.values()
     ]
     rows = receipt_examples(observed, events, projection=True)
@@ -102,11 +106,11 @@ def assess(profile, orders, payments, *, errors=(), version=0, infer=False):
             "Fix validation errors and validate the mappings again.",
             missing or ["valid typed rows"],
         )
-    elif version or not schema:
+    elif not schema:
         block = (
             LACK,
-            "Only original, profiled CSV snapshots have verified inputs.",
-            "Use version 0 of a new profiled import.",
+            "Only profiled CSV imports have verified inputs.",
+            "Import the original files again to record their profile.",
             ["original import profile"],
         )
     elif profile["domain"] != "receipts":
@@ -169,12 +173,12 @@ def assess(profile, orders, payments, *, errors=(), version=0, infer=False):
         unlinked = sum(r["missing"] for r in rows)
         bad_links = sum(
             bool(
-                p.observed
+                p.target
                 and (
-                    p.observed not in orders
-                    or orders[p.observed].merchant != p.merchant
+                    p.target not in orders
+                    or orders[p.target].merchant != p.merchant
                     or not timedelta()
-                    <= p.time - orders[p.observed].time
+                    <= p.time - orders[p.target].time
                     <= timedelta(minutes=30)
                 )
             )
@@ -340,6 +344,12 @@ def assess(profile, orders, payments, *, errors=(), version=0, infer=False):
         training_run=meta.get("run"),
         drift=comparisons,
     )
+    if version and schema:
+        result["reviewed"] = dict(
+            version=version,
+            links=sum(p.assigned is not None for p in payments.values()),
+            excluded=schema["payments"]["count"] - len(payments),
+        )
     if infer and "ranking" in active:
         result["groups"] = eligible
     if infer and "anomaly" in active:

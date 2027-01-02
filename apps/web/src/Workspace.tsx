@@ -444,13 +444,16 @@ function Report({
   )
 }
 
-const destinations = [
+const receipts = [
   { id: 'challenge', title: 'Challenge', icon: '◇' },
   { id: 'review', title: 'Review', icon: '✓' },
   { id: 'timeline', title: 'Timeline', icon: '↶' },
+] as const
+const experiments = [
   { id: 'lab', title: 'QueryMind', icon: '◫' },
   { id: 'research', title: 'Research', icon: '◎' },
 ] as const
+const destinations = [...receipts, ...experiments]
 
 function WorkspaceNavigation({
   template,
@@ -475,6 +478,24 @@ function WorkspaceNavigation({
     mq.addEventListener('change', resize)
     return () => mq.removeEventListener('change', resize)
   }, [])
+  const rail = (title: string, items: typeof receipts | typeof experiments) => (
+    <>
+      <div className="micro reviewRail">{title}</div>
+      {items.map((d) => (
+        <button
+          key={d.id}
+          aria-pressed={view === d.id}
+          onClick={() => {
+            drawer.current?.close()
+            if (d.id === 'challenge') select('Q1')
+            show(d.id)
+          }}
+        >
+          <small aria-hidden="true">{d.icon}</small> {d.title}
+        </button>
+      ))}
+    </>
+  )
   const links = (
     <>
       <div className="micro">Reports</div>
@@ -491,20 +512,8 @@ function WorkspaceNavigation({
           <small>{r.id}</small> {r.title}
         </button>
       ))}
-      <div className="micro reviewRail">Tools</div>
-      {destinations.map((d) => (
-        <button
-          key={d.id}
-          aria-pressed={view === d.id}
-          onClick={() => {
-            drawer.current?.close()
-            if (d.id === 'challenge') select('Q1')
-            show(d.id)
-          }}
-        >
-          <small aria-hidden="true">{d.icon}</small> {d.title}
-        </button>
-      ))}
+      {rail('Receipts', receipts)}
+      {rail('Experiments', experiments)}
     </>
   )
   if (!narrow) return links

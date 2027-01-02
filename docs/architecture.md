@@ -66,6 +66,19 @@ The [OpenAPI contract](../contracts/openapi.json) describes the routes under `/a
 
 [DataDNA](../apps/api/neurodb/quality.py) groups captures by merchant and provider reference. Exact retries count once in a conditional preview. Conflicting records require investigation. A missing link can match an order with the same merchant and amount in the preceding 30 minutes. A city filter must not exclude an otherwise eligible order.
 
+An analysis reads only the rows that can affect its report. [The loader](../apps/api/neurodb/scope.py) starts with the report dates plus one hour on each side. It then follows shared orders, reused references and payments competing for the same order until nothing new appears, however far away those rows are. [Tests](../tests/test_scope.py) compare the result with an analysis of every row. The two-second limit covers loading and analysis together. If it expires, the bounds are withheld.
+
+Median of three local runs for a Pune total on synthetic data with about 5% of links removed. Both methods gave identical results.
+
+| Orders in dataset | Report length | Load every row | Load connected rows |
+|---|---|---:|---:|
+| 100,000 | 1 day | 0.96 s | 0.09 s |
+| 100,000 | 30 days | 1.58 s | 1.42 s |
+| 400,000 | 1 day | 5.59 s | 0.39 s |
+| 400,000 | 7 days | 6.56 s | 1.52 s |
+
+These timings ran without the two-second limit. A 30-day report on 400,000 orders still exceeds it, because most of the dataset is then relevant.
+
 [ProofDB](../apps/api/neurodb/proof.py) keeps fixed assignments, splits the payment–order graph into connected components and solves each one separately without reusing an order. Components with at most 256 combinations keep every assignment. For a larger one, [the matching solver](../apps/api/neurodb/matching.py) finds the lowest and highest city totals with shortest augmenting paths and keeps only links that appear in some complete assignment. Both methods are exact. All payments in a component share one amount, so a city total depends only on how many of them use an order in that city. Counting the assignments of a large component has no known efficient method, so `scenario_count` is omitted. It withholds exact bounds if the search is incomplete. Linked payments that could trade orders form strongly connected groups. A group withholds its cities only when it crosses the report boundary and spans more than one city. Otherwise relinking permutes equal amounts and leaves every city total unchanged. Rules version `proof-2` introduced this check. Saved `proof-1` analyses stay unchanged and need a new run before review. A model can rank eligible orders but cannot remove one from the feasible set.
 
 For a city report, the width is the maximum feasible total minus the minimum. [The decision engine](../apps/api/neurodb/decision.py) groups scenarios by each possible receipt answer.
@@ -111,7 +124,7 @@ All paths below use the `/api/v1` prefix. See [OpenAPI](../contracts/openapi.jso
 | GET `/samples/{name}` | Returns two synthetic CSV strings keyed by orders and payments. Allowed names are compatible, partial, incompatible, missing, retries and unusual. Other names return 404. |
 | POST `/imports?commit=false` | Operator bearer token required. Send orders and payments CSV strings, optional name, mapping, domain, unit and mode. Returns files, errors, invalid count, warnings and compatibility. No scoring or writes. |
 | POST `/imports?commit=true` | Repeat the envelope with a valid name. Rechecks all input and inserts the profile and snapshot atomically. Returns the dataset ID. Invalid rows, units or forced unsupported hybrid return 422. |
-| POST `/runs` | Same bound template and filter contract. Imported runs add compatibility with per-model reports, detected schema, requested and effective mode, eligible and active tasks, training run, preprocessing and drift. Active anomaly runs include n, flagged, threshold and top rows sorted by score then ID. Supported ranking groups are pinned to the run. |
+| POST `/runs` | Same bound template and filter contract. Imported runs add compatibility with per-model reports, detected schema, requested and effective mode, eligible and active tasks, training run, preprocessing and drift. Active anomaly runs include n, flagged, threshold and top rows sorted by score then ID. Supported ranking groups are pinned to the run. Runs after version zero add `reviewed` with the version and its counts of approved links and excluded retries. |
 | POST `/runs/{run_id}/scenarios` | Records supported raw margins after deterministic analysis. GET findings exposes rank_score on scored pairs. |
 | GET `/runs/{run_id}/anomaly/{index}` | Zero-based index into that run’s anomaly list. Returns version, values, base, effects, output in path-length units and anomaly score. |
 | GET `/runs/{run_id}/explanation?payment=…&order=…` | Existing pinned pair explanation on the relative tree-sum scale. Both explanation APIs reject absent scores or archived runs with 404 and unavailable matching artifacts with 409. |
@@ -129,7 +142,7 @@ The local application can use Isolation Forest to score captures and XGBoost to 
 - Both files use positive INR rupees with up to two decimals. Decimal conversion produces integer paise. A declared minor unit or mapped minor-unit header fails validation. Ambiguous numbers cannot establish a unit by themselves. Check the source before confirming. No currency conversion or inferred rounding.
 - Offset-aware ISO timestamps are normalized to UTC. Exact minute granularity is required for the receipt models. Precise sub-minute timestamps remain valid for rules. Malformed times fail validation. Rows sharing a minute form one batch.
 - Confirm one full capture per order. Mixed currencies, installments, refunds and unrelated domains cannot use the receipt models. Applying receipt rules to a different business process also invalidates their interpretation.
-- Require an original profiled snapshot and at least 30 captures. Withhold both models if over half the values fall outside training log-amount support or over half the captures lack a link to an existing same-merchant order in the allowed window. Individual mismatches, retries and unknown links stay visible. Review warnings even on eligible datasets.
+- Require a profiled import and at least 30 captures. Every report repeats these checks on its own version. An approved link replaces the blank one and an excluded retry disappears, so a corrected version is scored as if the file had been right from the start. Corrections never train a model. Withhold both models if over half the values fall outside training log-amount support or over half the captures lack a link to an existing same-merchant order in the allowed window. Individual mismatches, retries and unknown links stay visible. Review warnings even on eligible datasets.
 
 ### Feature order
 

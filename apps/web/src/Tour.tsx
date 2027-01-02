@@ -3,28 +3,22 @@ import { api, money } from './client'
 import { Challenge } from './Challenge'
 import type { Run } from './Workspace'
 import type { Proof, Finding } from './Analysis'
-import { History } from './QueryLab'
 const Relationships = lazy(() => import('./Relationships'))
 const steps = [
   [
-    '15 s · Observe',
+    '20 s · Observe',
     'What did the join leave out?',
     'Start with the original Campus Store rows. A missing order has no verified city. A retry can also inflate the joined sum.',
   ],
   [
-    '25 s · Investigate',
+    '35 s · Investigate',
     'Which links could be true?',
     'Select a flagged payment in the table. Preview a link or explain a model ranking. Only the rules and feasible mappings determine the bounds.',
   ],
   [
-    '30 s · Decide',
+    '35 s · Decide',
     'Which receipt would you check?',
-    'Choose a payment. Compare the remaining uncertainty with the suggested check. A narrow interval still depends on a truthful receipt.',
-  ],
-  [
-    '20 s · Measure',
-    'Would you keep the index?',
-    'Compare a saved PostgreSQL run with its baseline. Check the tail latency and write overhead before looking at the plan.',
+    'Choose a payment. Compare the remaining uncertainty with the suggested check. A narrow interval still depends on a truthful receipt. A reviewer can then approve the link as a new version.',
   ],
 ]
 export function Tour({ id, exit }: { id: string; exit: () => void }) {
@@ -103,10 +97,8 @@ export function Tour({ id, exit }: { id: string; exit: () => void }) {
         <Suspense fallback={<p>Opening graph…</p>}>
           <Relationships {...data} offset={0} />
         </Suspense>
-      ) : step === 2 ? (
-        <Challenge run={data.run} exit={exit} />
       ) : (
-        <History />
+        <Challenge run={data.run} exit={exit} />
       )}
     </div>
   )

@@ -58,10 +58,17 @@ export function Research({ back }: { back: () => void }) {
   }, [])
   return (
     <div className="desk research">
-      <div className="micro">Research · Offline experiments</div>
+      <div className="micro">Experiments · Offline research</div>
       <h2 ref={heading} tabIndex={-1}>
-        Dataset sources
+        Does the receipt choice work?
       </h2>
+      <p>
+        The blind test below measures the main idea with the earlier one-check rule. The app now
+        looks two checks ahead, which was tested separately. The models and datasets that follow are
+        supporting experiments. None of them can change a report’s total or range.
+      </p>
+      <Evidence />
+      <h3>Supporting experiments</h3>
       <p>
         Masked links are simulated errors. Each seed changes which links are hidden. Synthetic
         counts include injected retries.
@@ -152,7 +159,6 @@ export function Research({ back }: { back: () => void }) {
         </div>
       </section>
       <ExplainResearch />
-      <Evidence />
       <Training seed={seed} />
       <button className="link" onClick={back}>
         ← Back to report

@@ -35,6 +35,7 @@ export type CompatibilityReport = {
   training_run?: string
   preprocessing?: string
   drift: Measure[]
+  reviewed?: { version: number; links: number; excluded: number }
   anomalies?: {
     flagged: number
     n: number
@@ -169,6 +170,13 @@ export function Compatibility({
         <strong>{name || d.name || 'Untitled import'}</strong> · {d.records.toLocaleString()}{' '}
         records
       </p>
+      {d.reviewed && (
+        <p>
+          Rechecked for version {d.reviewed.version} · {d.reviewed.links} approved{' '}
+          {d.reviewed.links === 1 ? 'link' : 'links'}, {d.reviewed.excluded} excluded{' '}
+          {d.reviewed.excluded === 1 ? 'retry' : 'retries'}. Models read the corrected links.
+        </p>
+      )}
       <details>
         <summary>Detected schema</summary>
         {Object.entries(d.schema).map(([k, f]) => (
@@ -249,9 +257,9 @@ export function Compatibility({
             Review anomaly scores · {a.flagged} flagged of {a.n}
           </summary>
           <p>
-            All original captures, across the full import. Showing the {a.top.length} highest
-            scores. Review threshold {fmt(a.threshold)} comes from the 95th percentile of synthetic
-            training scores.
+            All captures in {d.reviewed ? 'version ' + d.reviewed.version : 'the original version'},
+            across the full import. Showing the {a.top.length} highest scores. Review threshold{' '}
+            {fmt(a.threshold)} comes from the 95th percentile of synthetic training scores.
           </p>
           <ExplainAnomaly
             run={run}

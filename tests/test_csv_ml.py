@@ -1,11 +1,14 @@
 import json
 import tempfile
 import unittest
+from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 from apps.api.neurodb import csv_models, drift, forest
 from apps.api.neurodb.csv_samples import sample, NAMES
 from apps.api.neurodb.csv_data import inspect
+from apps.api.neurodb.proof import analyze
 from apps.api.neurodb.compatibility import assess, from_csv, project, NO, ABSENT, LACK
 from experiments.features import receipt_examples
 
@@ -18,6 +21,26 @@ def assess_sample(name="compatible", *, source=None, mapping=None, **kwargs):
         errors=report["errors"],
         infer=True,
     )
+
+
+def corrected(name, links=3, retries=False, mode="auto"):
+    """The same corrections as a reviewed version and as a file that was always right."""
+    report, clean = inspect(sample(name), {})
+    orders, payments = from_csv(clean)
+    times = [p.time for p in payments.values()]
+    case = analyze(orders, payments, min(times), max(times) + timedelta(seconds=1))
+    taken, chosen = set(), {}
+    for f in case["findings"]:
+        free = [c["order_id"] for c in f["candidates"] if c["order_id"] not in taken]
+        if f["kind"] == "missing_link" and free and len(chosen) < links:
+            chosen[f["payment_id"]] = free[-1]
+            taken.add(free[-1])
+    gone = set(case["duplicate_preview"]) if retries else set()
+    kept = {k: p for k, p in payments.items() if k not in gone}
+    reviewed = {k: replace(p, assigned=chosen.get(k)) for k, p in kept.items()}
+    right = {k: replace(p, observed=chosen.get(k, p.observed)) for k, p in kept.items()}
+    profile = dict(schema=report["files"], domain="receipts", mode=mode)
+    return profile, orders, payments, reviewed, right, chosen, gone
 
 
 class CsvCompatibility(unittest.TestCase):
@@ -70,6 +93,14 @@ class CsvCompatibility(unittest.TestCase):
                 assess_sample(mode="rules"),
             ):
                 self.assertEqual(data["mode"], "rules")
+
+    def test_corrected_version_reads_reviewed_links(self):
+        _, orders, payments, reviewed, right, chosen, gone = corrected(
+            "retries", retries=True
+        )
+        self.assertEqual((len(chosen), len(gone)), (3, 1))
+        self.assertEqual(project(orders, reviewed), project(orders, right))
+        self.assertNotEqual(project(orders, reviewed), project(orders, payments))
 
     def test_event_projection(self):
         for name in NAMES:
@@ -166,3 +197,44 @@ class PublishedModels(unittest.TestCase):
             )["uploaded"]
             > 0
         )
+
+    def test_corrected_version_scores_like_a_correct_file(self):
+        for name, retries in (("compatible", False), ("retries", True)):
+            profile, orders, payments, reviewed, right, chosen, gone = corrected(
+                name, retries=retries
+            )
+            before = assess(profile, orders, payments, infer=True)
+            after = assess(profile, orders, reviewed, version=2, infer=True)
+            self.assertEqual(
+                after.pop("reviewed"),
+                dict(version=2, links=len(chosen), excluded=len(gone)),
+            )
+            self.assertEqual(after, assess(profile, orders, right, infer=True))
+            self.assertEqual(after["active"], ["anomaly", "ranking"])
+            self.assertFalse(chosen.keys() & after["groups"].keys())
+            self.assertTrue(after["groups"].items() <= before["groups"].items())
+            self.assertNotIn("reviewed", before)
+
+    def test_corrected_version_is_checked_again(self):
+        profile, orders, _, reviewed, *_ = corrected("compatible")
+        few = dict(list(reviewed.items())[: drift.MINIMUM - 1])
+        with patch.object(forest, "score", side_effect=AssertionError):
+            for rows, options in (
+                (few, {}),
+                (reviewed, dict(schema={})),
+                (reviewed, dict(domain="other")),
+                (reviewed, dict(mode="rules")),
+            ):
+                result = assess(profile | options, orders, rows, version=1, infer=True)
+                self.assertFalse(result["active"])
+        # An assigned link must pass the same merchant and time checks as an imported one.
+        pid, p = next((k, p) for k, p in reviewed.items() if p.assigned)
+        late = next(o.id for o in orders.values() if o.time > p.time)
+        odd = reviewed | {pid: replace(p, assigned=late)}
+        warnings = assess(profile, orders, odd, version=1)["models"]["anomaly"]["warnings"]
+        self.assertIn("1 unverified order references or times.", warnings)
+        # A correction can also unlock models that the original links could not support.
+        hidden = {k: replace(p, observed=None) for k, p in reviewed.items()}
+        fixed = {k: replace(p, assigned=reviewed[k].target) for k, p in hidden.items()}
+        self.assertFalse(assess(profile, orders, hidden)["eligible"])
+        self.assertIn("anomaly", assess(profile, orders, fixed, version=1)["eligible"])

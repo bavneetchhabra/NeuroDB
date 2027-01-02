@@ -85,3 +85,5 @@ class Foundation(unittest.TestCase):
         check_imports(self,client,key)
         from test_csv_ml import check_csv_ml
         check_csv_ml(self,client)
+        from test_scope import check_scope
+        check_scope(self, owner, engine)

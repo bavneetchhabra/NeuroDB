@@ -76,7 +76,17 @@ def exchanges(orders, payments, fixed, pool, scope, check):
     return sorted(unsettled), moving, cities
 
 
-def inspect_case(orders, payments, start, end, check, merchant=None):
+@dataclass(frozen=True)
+class Neighborhood:
+    scope: set  # Payments inside the report.
+    payments: set  # Those, plus every payment they compete or share evidence with.
+    orders: set
+    references: set
+    pool: dict  # Orders each payment could match by merchant, amount and time.
+    by_reference: dict
+
+
+def neighborhood(orders, payments, start, end, check, merchant=None):
     """Follow competition across time boundaries, ignoring disconnected external cases."""
     index, references, users = defaultdict(list), defaultdict(list), defaultdict(list)
     for o in orders.values():
@@ -120,7 +130,13 @@ def inspect_case(orders, payments, start, end, check, merchant=None):
             if oid is not None and oid not in seen_orders:
                 pending.extend(users[oid])
                 seen_orders.add(oid)
+    return Neighborhood(scope, relevant, seen_orders, seen_refs, pool, references)
 
+
+def inspect_case(orders, payments, start, end, check, merchant=None):
+    near = neighborhood(orders, payments, start, end, check, merchant)
+    scope, relevant, pool = near.scope, near.payments, near.pool
+    seen_refs, references = near.references, near.by_reference
     findings, conflicts, copies = [], set(), {}
     fixed, reserved, choices = {}, defaultdict(list), {}
 
