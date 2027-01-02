@@ -66,7 +66,7 @@ The [OpenAPI contract](../contracts/openapi.json) describes the routes under `/a
 
 [DataDNA](../apps/api/neurodb/quality.py) groups captures by merchant and provider reference. Exact retries count once in a conditional preview. Conflicting records require investigation. A missing link can match an order with the same merchant and amount in the preceding 30 minutes. A city filter must not exclude an otherwise eligible order.
 
-[ProofDB](../apps/api/neurodb/proof.py) keeps fixed assignments, splits the payment–order graph into connected components and enumerates assignments without reusing an order. It withholds exact bounds if the search is incomplete. A model can rank eligible orders but cannot remove one from the feasible set.
+[ProofDB](../apps/api/neurodb/proof.py) keeps fixed assignments, splits the payment–order graph into connected components and solves each one separately without reusing an order. Components with at most 256 combinations keep every assignment. For a larger one, [the matching solver](../apps/api/neurodb/matching.py) finds the lowest and highest city totals with shortest augmenting paths and keeps only links that appear in some complete assignment. Both methods are exact. All payments in a component share one amount, so a city total depends only on how many of them use an order in that city. Counting the assignments of a large component has no known efficient method, so `scenario_count` is omitted. It withholds exact bounds if the search is incomplete. Linked payments that could trade orders form strongly connected groups. A group withholds its cities only when it crosses the report boundary and spans more than one city. Otherwise relinking permutes equal amounts and leaves every city total unchanged. Rules version `proof-2` introduced this check. Saved `proof-1` analyses stay unchanged and need a new run before review. A model can rank eligible orders but cannot remove one from the feasible set.
 
 For a city report, the width is the maximum feasible total minus the minimum. [The decision engine](../apps/api/neurodb/decision.py) groups scenarios by each possible receipt answer.
 
@@ -74,7 +74,7 @@ For a city report, the width is the maximum feasible total minus the minimum. [T
 guaranteed reduction = current width − largest width after any feasible answer
 ```
 
-The challenge picks the largest positive reduction, breaking ties by payment ID. It abstains if no single receipt guarantees progress. In the [reference case](../contracts/golden.json), both possible orders for P2 are in Pune. P3 can change the city, so checking P3 settles the total without resolving every order.
+The challenge picks the largest positive reduction, breaking ties by payment ID. If no single receipt guarantees progress, it picks the receipt with the largest reduction guaranteed after a best second check. If that is also zero, or the group was solved without a list, it picks the largest mean reduction across feasible answers and labels it as not guaranteed. The mean is not a probability. The `basis` field records which rule applied. The S09 evaluation replays the earlier one-check policy, `scores`, unchanged. In the [reference case](../contracts/golden.json), both possible orders for P2 are in Pune. P3 can change the city, so checking P3 settles the total without resolving every order.
 
 ## Review and restore
 

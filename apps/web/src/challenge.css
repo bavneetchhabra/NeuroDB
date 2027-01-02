@@ -314,3 +314,7 @@
     gap: 6px;
   }
 }
+.witness div > span + span {
+  flex-shrink: 0;
+  overflow-wrap: normal;
+}

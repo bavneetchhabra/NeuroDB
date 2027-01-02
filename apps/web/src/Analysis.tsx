@@ -1,6 +1,6 @@
 import { Compatibility } from './Compatibility'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, money } from './client'
+import { api, mappings, money } from './client'
 import type { Run } from './Workspace'
 
 const Relationships = lazy(() => import('./Relationships'))
@@ -31,6 +31,7 @@ export type Finding = {
     occupied?: string[]
     other_payment?: string
     alternative?: string
+    affects_total?: boolean
     order_amount_paise?: number
     order_merchant?: string
     ordered_at?: string
@@ -48,11 +49,12 @@ export type Proof = {
   conflicts: string[]
   coverage?: { captures: number; joined: number; raw_paise: number; preview_paise: number }
   duplicate_preview: string[]
-  components: { payments: string[]; combinations: number; feasible: number }[]
+  components: { payments: string[]; combinations?: number; feasible?: number }[]
   conditional?: {
-    scenario_count: string
+    scenario_count?: string
     assumptions: string[]
     ranges: Record<string, Bounds>
+    withheld_cities?: string[]
     min_paise?: number
     max_paise?: number
     ledger?: { payment_id: string; cities: string[]; definite: boolean; amount_paise: number }[]
@@ -141,7 +143,10 @@ function FindingRow({ finding: f }: { finding: Finding }) {
       {e.related && <p>Check the source records for {e.related.join(', ')} together.</p>}
       {e.other_payment && (
         <p>
-          Also fits {e.alternative}, linked to {e.other_payment}. Check the original receipts.
+          Also fits {e.alternative}, linked to {e.other_payment}.{' '}
+          {e.affects_total === false
+            ? 'City totals stay the same either way.'
+            : 'Check the original receipts.'}
         </p>
       )}
       <details>
@@ -236,7 +241,7 @@ function Breakdown({
   const c = proof.coverage,
     summary = proof.conditional
   const city = run.request.city
-  const tabs = ['Evidence', ...(summary && c?.captures ? ['Scenarios'] : [])]
+  const tabs = ['Evidence', ...(summary?.scenario_count && c?.captures ? ['Scenarios'] : [])]
   return (
     <section className="proof results" aria-label="Report analysis">
       <div className="resultHead">
@@ -264,17 +269,13 @@ function Breakdown({
               <h3>{range([summary.min_paise!, summary.max_paise!])}</h3>
               <p>
                 Observed {money((run.observed_rows[0] as { total_paise: number }).total_paise)} ·{' '}
-                {summary.scenario_count} feasible{' '}
-                {summary.scenario_count === '1' ? 'mapping' : 'mappings'}
+                {mappings(summary.scenario_count)}
               </p>
             </div>
           )}
           {!city && (
             <>
-              <h3>
-                {summary.scenario_count} feasible{' '}
-                {summary.scenario_count === '1' ? 'mapping' : 'mappings'}
-              </h3>
+              <h3>{mappings(summary.scenario_count)}</h3>
               {summary.ledger
                 ? summary.ledger.map((row) => (
                     <div className="bound" key={row.payment_id}>
@@ -293,6 +294,12 @@ function Breakdown({
                   ))}
             </>
           )}
+          {!!summary.withheld_cities?.length && (
+            <p>
+              No range for {summary.withheld_cities.join(', ')}. A linked payment in this report
+              could trade orders with one outside it.
+            </p>
+          )}
           <p>
             These bounds apply only under the matching rules. Values between the endpoints may be
             impossible.
@@ -304,11 +311,19 @@ function Breakdown({
                 <li key={a}>{a}</li>
               ))}
             </ul>
-            {proof.components.map((g) => (
-              <p key={g.payments[0]}>
-                {g.payments.join(', ')} · {g.feasible} of {g.combinations} combinations feasible
+            {summary.scenario_count ? (
+              proof.components.map((g) => (
+                <p key={g.payments[0]}>
+                  {g.payments.join(', ')} · {g.feasible} of {g.combinations} combinations feasible
+                </p>
+              ))
+            ) : (
+              <p>
+                {proof.components.length}{' '}
+                {proof.components.length === 1 ? 'group' : 'separate groups'} of competing payments.
+                The range is exact, but the individual mappings are not listed.
               </p>
-            ))}
+            )}
           </details>
         </>
       )}
@@ -374,13 +389,13 @@ function Breakdown({
         <>
           <h4>Possible mappings</h4>
           <Worlds proof={proof} offset={offset} />
-          {BigInt(summary!.scenario_count) > size && (
+          {BigInt(summary!.scenario_count!) > size && (
             <div className="switcher">
               <button disabled={!offset} onClick={() => step(offset - size)}>
                 Previous
               </button>
               <button
-                disabled={BigInt(offset + size) >= BigInt(summary!.scenario_count)}
+                disabled={BigInt(offset + size) >= BigInt(summary!.scenario_count!)}
                 onClick={() => step(offset + size)}
               >
                 Next

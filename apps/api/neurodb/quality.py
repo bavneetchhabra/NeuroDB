@@ -5,6 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from .matching import exchange_groups
+
 WINDOW = timedelta(minutes=30)
 
 
@@ -43,6 +45,35 @@ def failures(p, order):
     if not timedelta() <= p.time - order.time <= WINDOW:
         reasons.append("outside_window")
     return reasons
+
+
+def exchanges(orders, payments, fixed, pool, scope, check):
+    """Find what relinking existing payments could change, without changing any link.
+
+    Peers share a merchant and amount. If all of them are in the report, trading
+    orders permutes equal amounts and every city total stays the same. A total can
+    move only when a group crosses the report boundary and spans several cities.
+    """
+    # A reviewed link is settled evidence and cannot trade places.
+    holder = {oid: pid for pid, oid in fixed.items() if payments[pid].assigned is None}
+    edges = {
+        pid: [holder[o] for o in pool[pid] if holder.get(o, pid) != pid]
+        for pid in holder.values()
+    }
+    unsettled, moving, cities = set(), set(), {}
+    for group in exchange_groups(edges, check):
+        members = set(group)
+        names = {orders[fixed[pid]].city for pid in group}
+        if len(names) > 1 and members & scope and members - scope:
+            unsettled |= names
+            moving |= members
+        for pid in members & scope:
+            check()
+            # An edge inside the group lies on a cycle, so each option is possible.
+            cities[pid] = sorted(
+                {orders[o].city for o in pool[pid] if holder.get(o) in members}
+            )
+    return sorted(unsettled), moving, cities
 
 
 def inspect_case(orders, payments, start, end, check, merchant=None):
@@ -108,7 +139,8 @@ def inspect_case(orders, payments, start, end, check, merchant=None):
         findings.append(
             dict(payment_id=pid, kind=kind, evidence=evidence, candidates=[])
         )
-        if kind not in ("missing_link", "exact_retry"):
+        # A swap matters only to some totals. ProofDB decides per report.
+        if kind not in ("missing_link", "exact_retry", "possible_swap"):
             conflicts.add(kind)
 
     for ref in sorted(seen_refs):
@@ -158,6 +190,9 @@ def inspect_case(orders, payments, start, end, check, merchant=None):
             for pid in ids:
                 flag(pid, "duplicate_assignment", related=ids)
 
+    unsettled, moving, swap_cities = exchanges(
+        orders, payments, fixed, pool, scope, check
+    )
     eligible = {}
     for pid in kept:
         check()
@@ -181,6 +216,7 @@ def inspect_case(orders, payments, start, end, check, merchant=None):
                                 "possible_swap",
                                 other_payment=peer,
                                 alternative=oid,
+                                affects_total=pid in moving,
                             )
                             break
                     else:
@@ -220,6 +256,8 @@ def inspect_case(orders, payments, start, end, check, merchant=None):
         cities={**eligible, **{oid: orders[oid].city for oid in fixed.values()}},
         amounts=visible,
         duplicate_preview=sorted(copies),
+        unsettled_cities=unsettled,
+        swap_cities=swap_cities,
         coverage=dict(
             captures=len(scope),
             joined=sum(payments[i].target in orders for i in scope),

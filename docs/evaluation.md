@@ -46,6 +46,21 @@ Every scored interval contained the true city total. At one check, guaranteed re
 
 The guaranteed policy abstained on 24 collisions. Two payments competed for three orders. One outcome of any first check could leave the entire width intact. A second check could help, so with three checks the greedy guarantee lost to simpler policies. The ablation removed all model scores and reproduced every guaranteed choice and endpoint. The margin policy uses the smallest raw gap between the top two currently feasible options from the selected synthetic checkpoint at seed 42. A tied gap uses the opaque payment key. No calibrated probability is claimed.
 
+### Two-check follow-up
+
+The abstentions above led to a new policy, so the S09 cases cannot judge it. `python3 -m experiments.next_check` compares policies on 1,200 new synthetic cases with seeds from 950000 and 960000. The suites and measures were fixed before the first run, and the policy was not changed afterwards. This is a follow-up on generated data, not a second blind evaluation. The S09 table and its one-check policy are unchanged.
+
+The policy keeps the one-check guarantee when it is positive. Otherwise it uses the reduction guaranteed after a best second check, then the largest mean reduction across feasible answers. Each suite has 600 cases. The mixed suite repeats the S09 case types and has 290 eligible cases. The crowded suite has two to four payments competing for up to two extra orders and has 420. The table shows the mean share of interval width removed.
+
+| Policy | Mixed, 1 check | Mixed, 2 | Mixed, 3 | Crowded, 1 check | Crowded, 2 | Crowded, 3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Random | 49.01% | 94.58% | 98.83% | 14.65% | 33.18% | 51.02% |
+| Largest first | 42.72% | 94.92% | 98.89% | 16.30% | 42.81% | 61.53% |
+| One-check guarantee | 69.26% | 79.27% | 79.31% | 12.91% | 15.98% | 16.06% |
+| **Two-check look-ahead** | **76.85%** | **99.96%** | **100.00%** | **31.08%** | **64.68%** | **81.88%** |
+
+Every interval contained the true total. The smallest paired gain was 1.11 points over largest first at three checks on mixed cases, with standard error 0.54. Crowded cases remain hard, and 34.05% were unresolved after three checks. The generator follows the same matching rules as the solver, so these results say nothing about receipts that break them.
+
 ### Model cards and limitations
 
 The JSON retains training and validation data summaries, per-seed test counts, timings, confusion counts, candidate-size breakdowns and model metrics. Compare means and sample standard deviations over seeds 42, 73 and 101. Real records can recur across seeds. See [baseline cards](validation.md#classical-baselines) and [graph cards](validation.md#graphsage) for training details.

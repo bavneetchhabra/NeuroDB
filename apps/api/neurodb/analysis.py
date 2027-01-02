@@ -15,7 +15,7 @@ from .ranking import candidate_scores, load_ranker
 from .quality import Order, Payment
 from .reports import ReportError, Run
 
-VERSION = "proof-1"
+VERSION = "proof-2"
 DEADLINE = float(os.getenv("ANALYSIS_SECONDS", "2"))
 if not 0 < DEADLINE <= 2:
     raise RuntimeError("ANALYSIS_SECONDS must be greater than zero and at most two")
@@ -196,12 +196,16 @@ def record(db, run_id):
 
 def page(run_id, proof, limit, offset):
     summary = proof.get("conditional")
-    count = int(summary["scenario_count"]) if summary else 0
+    # Large cases keep exact bounds without a count or a list of mappings.
+    count = int((summary or {}).get("scenario_count", 0))
     groups = [
         dict(
             payments=g["payments"],
-            combinations=g["combinations"],
-            feasible=len(g["matches"]),
+            **(
+                dict(combinations=g["combinations"], feasible=len(g["matches"]))
+                if "matches" in g
+                else {}
+            ),
         )
         for g in proof["groups"]
     ]

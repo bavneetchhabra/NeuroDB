@@ -9,7 +9,7 @@ type Round = {
   choices: { payment_id: string; amount_paise: number }[]
   reason: string | null
 }
-type Bounds = { min_paise: number; max_paise: number; scenario_count: string }
+type Bounds = { min_paise: number; max_paise: number; scenario_count?: string }
 type Check = Bounds & {
   payment_id: string
   order_id: string
@@ -25,6 +25,8 @@ type Result = {
   hypothetical: boolean
   visitor: Check
   suggested: Check | null
+  basis?: 'one_check' | 'two_checks' | 'average' | null
+  two_check_paise?: number | null
   options: Record<string, Record<string, string>>
   conditional: { assumptions: string[] }
 }
@@ -38,7 +40,15 @@ function interval(b: Bounds) {
     ? money(b.min_paise)
     : money(b.min_paise) + ' – ' + money(b.max_paise)
 }
-function OutcomePanel({ label, check }: { label: string; check: Check | null }) {
+function OutcomePanel({
+  label,
+  check,
+  plan,
+}: {
+  label: string
+  check: Check | null
+  plan?: Pick<Result, 'basis' | 'two_check_paise'>
+}) {
   return (
     <div className="outcome">
       <div className="micro">{label}</div>
@@ -55,11 +65,14 @@ function OutcomePanel({ label, check }: { label: string; check: Check | null }) 
           <div>
             Guaranteed reduction <b>{money(check.guaranteed_paise)}</b>
           </div>
+          {plan?.basis === 'two_checks' && (
+            <div>
+              Guaranteed after two checks <b>{money(plan.two_check_paise!)}</b>
+            </div>
+          )}
         </>
       ) : (
-        <p>
-          No single check guarantees a narrower range. Investigate the remaining links manually.
-        </p>
+        <p>The city total is already certain. No receipt can narrow it further.</p>
       )}
     </div>
   )
@@ -79,6 +92,10 @@ function Explanation({
   const { visitor, suggested, witnesses, options, before, hypothetical } = result
   const [low, high] = witnesses
   const changed = Object.keys(low.links).filter((p) => low.links[p] !== high.links[p])
+  // A large report can have hundreds of links. Show the first few that differ.
+  const brief = Object.keys(low.links).length > 20
+  const shown = brief ? changed.slice(0, 8) : changed
+  const rest = changed.length - shown.length
   const payment = visitor.payment_id
   const orders = Object.keys(options[payment])
   const cities = [...new Set(Object.values(options[payment]))]
@@ -89,12 +106,12 @@ function Explanation({
         {hypothetical ? 'Hypothetical receipt' : 'Demo receipt'} · Nothing approved
       </p>
       <p>
-        Before checking, {city} could total <b>{interval(before)}</b> across {before.scenario_count}{' '}
-        possible mappings.
+        Before checking, {city} could total <b>{interval(before)}</b>
+        {before.scenario_count && ' across ' + before.scenario_count + ' possible mappings'}.
       </p>
       <div className="pair comparisons">
         <OutcomePanel label="Your choice" check={visitor} />
-        <OutcomePanel label="Suggested check" check={suggested} />
+        <OutcomePanel label="Suggested check" check={suggested} plan={result} />
       </div>
       <p className="reason">
         {sameCity && (
@@ -110,11 +127,24 @@ function Explanation({
             Your check narrowed the range by <b>{money(visitor.reduction_paise)}</b>.{' '}
           </>
         )}
-        {suggested && (
+        {suggested && result.basis === 'two_checks' ? (
           <>
-            Checking {suggested.payment_id} guarantees a reduction of at least{' '}
-            <b>{money(suggested.guaranteed_paise)}</b>.
+            No single receipt is certain to help here. Checking {suggested.payment_id} first, then
+            the best follow-up, guarantees a reduction of at least{' '}
+            <b>{money(result.two_check_paise!)}</b>.
           </>
+        ) : suggested && result.basis === 'average' ? (
+          <>
+            No receipt is certain to help here. {suggested.payment_id} narrows the range most on
+            average across its possible answers. This is not a guarantee.
+          </>
+        ) : (
+          suggested && (
+            <>
+              Checking {suggested.payment_id} guarantees a reduction of at least{' '}
+              <b>{money(suggested.guaranteed_paise)}</b>.
+            </>
+          )
         )}
       </p>
       <h3>{changed.length ? 'Two possible worlds' : 'One possible total'}</h3>
@@ -125,23 +155,34 @@ function Explanation({
               {changed.length ? (i ? 'High' : 'Low') : 'Example'} · {city}
             </div>
             <strong>{money(world.total_paise)}</strong>
-            {Object.entries(world.links).map(([p, o]) => (
-              <div key={p} className={changed.includes(p) ? 'changed' : ''}>
-                <span>
-                  {p} → {o}
-                </span>
-                <span>{world.cities[p]}</span>
-              </div>
-            ))}
+            {Object.entries(world.links)
+              .filter(([p]) => !brief || shown.includes(p))
+              .map(([p, o]) => (
+                <div key={p} className={changed.includes(p) ? 'changed' : ''}>
+                  <span>
+                    {p} → {o}
+                  </span>
+                  <span>{world.cities[p]}</span>
+                </div>
+              ))}
           </div>
         ))}
       </div>
       <p>
         {changed.length ? (
           <>
-            Only {changed.join(', ')} {changed.length === 1 ? 'changes' : 'change'} between these
-            mappings.{' '}
-            {changed.map((p) => (
+            {rest ? (
+              <>
+                {changed.length} payments change between these mappings. The first {shown.length}{' '}
+                are shown.{' '}
+              </>
+            ) : (
+              <>
+                Only {changed.join(', ')} {changed.length === 1 ? 'changes' : 'change'} between
+                these mappings.{' '}
+              </>
+            )}
+            {shown.map((p) => (
               <span key={p}>
                 {p} goes from {low.links[p]} in {low.cities[p]} to {high.links[p]} in{' '}
                 {high.cities[p]}.{' '}
@@ -177,8 +218,9 @@ function Explanation({
         <p>
           Each side checks one receipt from the same starting case. For each receipt, take the
           widest range that could remain after any feasible answer. Subtract that width from the
-          starting width. The largest positive reduction wins. Ties go to the first payment ID in
-          alphabetical order.
+          starting width. The largest positive reduction wins. If no single receipt guarantees
+          progress, the suggestion looks two checks ahead, then at the average reduction across
+          possible answers. Remaining ties go to the first payment ID in alphabetical order.
         </p>
         <ul>
           {result.conditional.assumptions.map((rule) => (
@@ -194,6 +236,7 @@ function obstacle(reason: string | null) {
   if (reason === 'contradictory_receipt') return 'This receipt conflicts with the possible orders.'
   if (reason === 'unreadable_receipt') return 'There is no readable receipt for this case.'
   if (reason === 'no_candidate') return 'A payment has no eligible order.'
+  if (reason === 'deadline') return 'The comparison ran out of time.'
   return 'The search could not establish a complete set of mappings.'
 }
 
@@ -212,6 +255,7 @@ export function Challenge({
   const [choice, setChoice] = useState<Choice>()
   const [error, setError] = useState('')
   const [attempt, retry] = useState(0)
+  const [limit, extend] = useState(20)
   const heading = useRef<HTMLHeadingElement>(null)
   const path = 'runs/' + run.id + '/challenge' + (seed === null ? '' : '?seed=' + seed)
   useEffect(() => {
@@ -239,6 +283,7 @@ export function Challenge({
     setOutcome(undefined)
     setChoice(undefined)
     setError('')
+    extend(20)
     retry((n) => n + 1)
   }
   function choose(c: Choice) {
@@ -317,7 +362,7 @@ export function Challenge({
                   totals.
                 </p>
                 <div className="pair tickets">
-                  {round.choices.map(({ payment_id, amount_paise }) => (
+                  {round.choices.slice(0, limit).map(({ payment_id, amount_paise }) => (
                     <button
                       key={payment_id}
                       className="ticket"
@@ -334,6 +379,11 @@ export function Challenge({
                     </button>
                   ))}
                 </div>
+                {round.choices.length > limit && (
+                  <button className="link" onClick={() => extend(limit + 20)}>
+                    Show more payments · {round.choices.length - limit} left
+                  </button>
+                )}
                 <p className="gameNote">
                   {imported && !blind ? 'Hypothetical receipts' : 'Synthetic receipts'} · Your
                   choice won’t change the report.

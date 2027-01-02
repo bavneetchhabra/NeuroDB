@@ -194,8 +194,11 @@ def assess(profile, orders, payments, *, errors=(), version=0, infer=False):
             )
         if outside:
             risk.append(f"{outside} amounts outside training support.")
-        if case["conflicts"]:
-            risk.append("DataDNA conflicts · " + ", ".join(case["conflicts"]))
+        issues = set(case["conflicts"])
+        if any(f["kind"] == "possible_swap" for f in case["findings"]):
+            issues.add("possible_swap")
+        if issues:
+            risk.append("DataDNA conflicts · " + ", ".join(sorted(issues)))
         if bad_links:
             risk.append(f"{bad_links} unverified order references or times.")
     for task, title in (

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import text
 from .analysis import saved, snapshot, DEADLINE
 from .proof import analyze
-from .proof import restrict, summarize, Incomplete
+from .proof import restrict, summarize, timer, Incomplete
 from .reports import ReportError
 
 
@@ -57,15 +57,18 @@ def relationship_routes(engine):
         if order is not None:
             if proof["state"] != "complete" or not req.city or not rows:
                 raise ReportError("Preview requires a complete city report.")
+            check = timer(DEADLINE)
             try:
-                groups = restrict(proof["groups"], {search: order})
-            except Incomplete:
+                groups = restrict(proof["groups"], {search: order}, check)
+                summary = summarize(dict(proof, groups=groups), req.city, False, check)
+            except Incomplete as exc:
+                if str(exc) == "deadline":
+                    raise ReportError("Preview time expired.", 503, "deadline")
                 raise ReportError("This link is absent from every feasible mapping.")
-            summary = summarize(
-                dict(proof, groups=groups), req.city, False, lambda: None
-            )
             result["preview"] = {
-                k: summary[k] for k in ("min_paise", "max_paise", "scenario_count")
+                k: summary[k]
+                for k in ("min_paise", "max_paise", "scenario_count")
+                if k in summary
             }
         return result
 

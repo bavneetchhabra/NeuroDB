@@ -1713,6 +1713,35 @@
               }
             ]
           },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "one_check",
+                  "two_checks",
+                  "average"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "two_check_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Two Check Paise"
+          },
           "reduction_paise": {
             "anyOf": [
               {
@@ -2260,15 +2289,21 @@
             "title": "Max Paise"
           },
           "scenario_count": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scenario Count"
           }
         },
         "type": "object",
         "required": [
           "min_paise",
-          "max_paise",
-          "scenario_count"
+          "max_paise"
         ],
         "title": "Bounds"
       },
@@ -2287,7 +2322,14 @@
             "title": "Max Paise"
           },
           "scenario_count": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Scenario Count"
           },
           "payment_id": {
@@ -2321,7 +2363,6 @@
         "required": [
           "min_paise",
           "max_paise",
-          "scenario_count",
           "payment_id",
           "order_id",
           "remaining_paise",

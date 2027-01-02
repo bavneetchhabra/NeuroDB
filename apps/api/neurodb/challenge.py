@@ -7,10 +7,11 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
-from .analysis import compute, saved
-from .decision import after_receipt, endpoints, questions, scores
+from .analysis import DEADLINE, compute, saved
+from .decision import after_receipt, endpoints, questions, recommend
 from .practice import demo_evidence, practice
-from .proof import Incomplete, restrict, totals
+from .matching import assign
+from .proof import Incomplete, restrict, timer, totals
 from .reports import ReportError, SafeInt
 
 State = Literal["complete", "unresolved", "too_large"]
@@ -47,7 +48,8 @@ class Round(BaseModel):
 class Bounds(BaseModel):
     min_paise: SafeInt
     max_paise: SafeInt
-    scenario_count: str
+    # Absent when a case has too many mappings to list.
+    scenario_count: str | None = None
 
 
 class Comparison(Bounds):
@@ -72,6 +74,9 @@ class Challenge(BaseModel):
     witnesses: list[Witness] | None = None
     visitor: Comparison | None = None
     suggested: Comparison | None = None
+    # Why this receipt. Only the first two bases promise a narrower range.
+    basis: Literal["one_check", "two_checks", "average"] | None = None
+    two_check_paise: SafeInt | None = None
     reduction_paise: SafeInt | None = None
     conditional: dict | None = None
     options: dict[str, dict[str, str]] | None = None
@@ -94,7 +99,22 @@ def load_round(db, run_id, seed):
     return run.request.city, case, run.observed_rows[0]["total_paise"], generator
 
 
-def compare(case, city, selection, answers):
+def agreeing(group, answers, tick):
+    """One local matching that keeps as many of the given answers as possible."""
+    if "options" in group:
+        return assign(
+            group["options"],
+            lambda pid, oid: int(answers.get(pid, oid) != oid),
+            tick,
+        )
+    return max(
+        group["matches"],
+        key=lambda m: sum(answers.get(k) == v for k, v in m.items()),
+    )
+
+
+def compare(case, city, selection, answers, seconds=DEADLINE):
+    tick = timer(seconds)
     hypothetical = selection.mode == "hypothetical"
     if case["state"] != "complete":
         return Challenge(
@@ -109,33 +129,28 @@ def compare(case, city, selection, answers):
             state="unresolved", hypothetical=True, reason="unreadable_receipt"
         )
 
-    impact, best = scores(case, city)
     initial = case["conditional"]
     width = initial["max_paise"] - initial["min_paise"]
     try:
+        impact, advice = recommend(case, city, tick)
         # Condition a possible world once. Never apply the visitor's information
         # to the competing policy's initial interval.
         if hypothetical:
-            groups = restrict(case["groups"], {pid: selection.order_id})
+            groups = restrict(case["groups"], {pid: selection.order_id}, tick)
             # Keep the demo answer for other groups where compatible.
             answers = {
-                p: o
-                for g in groups
-                for p, o in max(
-                    g["matches"],
-                    key=lambda m: sum(answers.get(k) == v for k, v in m.items()),
-                ).items()
+                p: o for g in groups for p, o in agreeing(g, answers, tick).items()
             }
         else:
             if any(k not in answers for k in options):
                 return Challenge(
                     state="unresolved", hypothetical=False, reason="unreadable_receipt"
                 )
-            restrict(case["groups"], {p: answers[p] for p in options})
+            restrict(case["groups"], {p: answers[p] for p in options}, tick)
 
         def check(payment):
             oid = answers[payment]
-            result = after_receipt(case, city, payment, oid)
+            result = after_receipt(case, city, payment, oid, tick)
             remaining = result["max_paise"] - result["min_paise"]
             return (
                 Comparison(
@@ -150,12 +165,13 @@ def compare(case, city, selection, answers):
             )
 
         visitor, conditional = check(pid)
-        suggested = check(best)[0] if best else None
-    except Incomplete:
+        suggested = check(advice["payment_id"])[0] if advice else None
+    except Incomplete as exc:
+        late = str(exc) == "deadline"
         return Challenge(
             state="unresolved",
             hypothetical=hypothetical,
-            reason="contradictory_receipt",
+            reason="deadline" if late else "contradictory_receipt",
         )
     return Challenge(
         state="complete",
@@ -164,11 +180,13 @@ def compare(case, city, selection, answers):
         witnesses=endpoints(case, city),
         visitor=visitor,
         suggested=suggested,
+        basis=advice and advice["basis"],
+        two_check_paise=advice and advice.get("two_check_paise"),
         reduction_paise=visitor.reduction_paise,
         options={
             p: {o: case["cities"][o] for o in orders} for p, orders in options.items()
         },
-        conditional=dict(conditional, impact_paise=impact, next_check=best),
+        conditional=dict(conditional, impact_paise=impact, next_check=advice and advice["payment_id"]),
     )
 
 

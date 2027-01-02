@@ -36,8 +36,18 @@ export async function api<T>(
   })
   if (!response.ok) {
     const error = await response.json().catch(() => null)
-    throw new ApiError(error?.message || 'The database is unavailable.', response.status, error?.code)
+    throw new ApiError(
+      error?.message || 'The database is unavailable.',
+      response.status,
+      error?.code,
+    )
   }
   options?.headers?.(response.headers)
   return response.json()
+}
+
+export function mappings(count?: string) {
+  if (!count) return 'Too many mappings to list'
+  if (count.length > 15) return 'About 10^' + (count.length - 1) + ' feasible mappings'
+  return count + (count === '1' ? ' feasible mapping' : ' feasible mappings')
 }

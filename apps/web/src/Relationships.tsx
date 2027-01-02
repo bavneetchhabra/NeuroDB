@@ -19,7 +19,7 @@ type Row = {
 type Page = {
   rows: Row[]
   more: boolean
-  preview?: { min_paise: number; max_paise: number; scenario_count: string }
+  preview?: { min_paise: number; max_paise: number; scenario_count?: string }
 }
 const palette = {
   Confirmed: '#187269',
@@ -429,7 +429,9 @@ export default function Relationships({
                   <b>
                     {money(result.preview.min_paise)} – {money(result.preview.max_paise)}
                   </b>{' '}
-                  · {result.preview.scenario_count} remaining mappings · preview only
+                  {result.preview.scenario_count &&
+                    ' · ' + result.preview.scenario_count + ' remaining mappings'}{' '}
+                  · preview only
                 </>
               )}
             </p>

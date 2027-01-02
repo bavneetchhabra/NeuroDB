@@ -26,13 +26,13 @@ def pay(i, minute=1, amount=100, target=None, ref=None, merchant="M", assigned=N
     )
 
 
-def solve(orders, payments, **kw):
+def solve(orders, payments, city="A", **kw):
     return analyze(
         {o.id: o for o in orders},
         {p.id: p for p in payments},
         START,
         START + timedelta(days=1),
-        city="A",
+        city=city,
         **kw,
     )
 
@@ -68,7 +68,6 @@ class Reconstruction(unittest.TestCase):
             ("merchant_mismatch", [pay("a", merchant="x", target="o")]),
             ("unknown_order", [pay("a", target="bad")]),
             ("duplicate_assignment", [pay("a", target="o"), pay("b", target="o")]),
-            ("possible_swap", [pay("a", target="o"), pay("b", target="p")]),
             (
                 "reference_conflict",
                 [pay("a", assigned="o"), pay("b", ref="a", assigned="p")],
@@ -80,6 +79,127 @@ class Reconstruction(unittest.TestCase):
                 self.assertIn(reason, case["conflicts"])
                 self.assertNotIn("conditional", case)
                 self.assertEqual(case["groups"], [])
+
+    def test_swap_inside_report_keeps_exact_totals(self):
+        case = solve(
+            [order("o"), order("p", city="B"), order("q"), order("r", city="B")],
+            [pay("a", target="o"), pay("b", target="p"), pay("c")],
+        )
+        self.assertEqual(case["state"], "complete")
+        self.assertEqual(case["conditional"]["ranges"], {"A": [100, 200], "B": [100, 200]})
+        self.assertNotIn("withheld_cities", case["conditional"])
+        swaps = [f for f in case["findings"] if f["kind"] == "possible_swap"]
+        self.assertEqual([f["payment_id"] for f in swaps], ["a", "b"])
+        self.assertFalse(any(f["evidence"]["affects_total"] for f in swaps))
+
+    def test_boundary_swap_withholds_only_its_cities(self):
+        orders = [
+            order("o", -5),
+            order("p", -5, city="B"),
+            order("q", 5, amount=70, city="C"),
+        ]
+        payments = [
+            pay("before", -2, target="o"),
+            pay("after", 2, target="p"),
+            pay("other", 6, amount=70, target="q"),
+        ]
+        for city, state in [("A", "unresolved"), ("B", "unresolved"), ("C", "complete")]:
+            with self.subTest(city=city):
+                case = solve(orders, payments, city=city)
+                self.assertEqual(case["state"], state)
+                self.assertEqual(case["unsettled_cities"], ["A", "B"])
+                if state == "unresolved":
+                    self.assertEqual(case["conflicts"], ["possible_swap"])
+                    self.assertNotIn("conditional", case)
+        self.assertEqual(case["conditional"]["ranges"], {"C": [70, 70]})
+        self.assertEqual(case["conditional"]["withheld_cities"], ["A", "B"])
+        self.assertEqual(world(case, 0), dict(links={}, cities={"C": 70}, total_paise=170))
+        grouped = solve(orders, payments, city=None)
+        self.assertEqual(grouped["conditional"]["ranges"], {"C": [70, 70]})
+        # Same city on both sides of the boundary leaves the total unchanged.
+        orders[1] = order("p", -5)
+        case = solve(orders, payments)
+        self.assertEqual(case["conditional"]["ranges"]["A"], [100, 100])
+
+    def test_reviewed_links_cannot_be_swapped(self):
+        orders = [order("o", -5), order("p", -5, city="B")]
+        case = solve(
+            orders, [pay("before", -2, target="o"), pay("after", 2, assigned="p")]
+        )
+        self.assertEqual(case["state"], "complete")
+        self.assertEqual(case["unsettled_cities"], [])
+
+    def test_swaps_against_independent_relinking_search(self):
+        """Relink every observed payment by brute force and compare every city."""
+        rng = random.Random(611)
+        seen = dict.fromkeys(("exact", "withheld", "moved", "longer", "ledger"), 0)
+        for _ in range(4000):
+            size = rng.randint(2, 5)
+            orders = [
+                order(str(i), rng.randrange(-35, 20), city=rng.choice("ABC"))
+                for i in range(size + rng.randint(0, 2))
+            ]
+            linked = [
+                pay(
+                    f"p{i}",
+                    int((o.time - START).total_seconds() // 60) + rng.randrange(31),
+                    target=o.id,
+                )
+                for i, o in enumerate(orders[:size])
+            ]
+            free = [pay("m", rng.randrange(25))] if len(orders) > size else []
+            payments = linked + free
+
+            def fits(p, o):
+                return 0 <= (p.time - o.time).total_seconds() <= 1800
+
+            relinks = [
+                dict(zip((p.id for p in linked), perm))
+                for perm in itertools.permutations(orders[:size])
+                if all(fits(p, o) for p, o in zip(linked, perm))
+            ]
+            extra = [{"m": o} for o in orders[size:] if free and fits(free[0], o)]
+            if free and not extra:
+                continue
+            inside = [p for p in payments if START <= p.time < START + timedelta(days=1)]
+            worlds = [{**a, **b} for a in relinks for b in extra or [{}]]
+            truth = {
+                c: {sum(w[p.id].city == c for p in inside) * 100 for w in worlds}
+                for c in "ABC"
+            }
+            original = {p.id: o for p, o in zip(linked, orders)}
+            kept = {
+                c: {
+                    sum({**original, **b}[p.id].city == c for p in inside) * 100
+                    for b in extra or [{}]
+                }
+                for c in "ABC"
+            }
+            case = solve(orders, payments, city=None, ledger=True)
+            self.assertEqual(case["state"], "complete")
+            summary = case["conditional"]
+            withheld = summary.get("withheld_cities", [])
+            for c in "ABC":
+                if c in withheld:
+                    seen["withheld"] += 1
+                    seen["moved"] += truth[c] != kept[c]
+                    self.assertNotIn(c, summary["ranges"])
+                    self.assertEqual(
+                        solve(orders, payments, city=c)["conflicts"], ["possible_swap"]
+                    )
+                else:
+                    seen["exact"] += 1
+                    self.assertEqual(
+                        summary["ranges"].get(c, [0, 0]), [min(truth[c]), max(truth[c])]
+                    )
+            seen["longer"] += len(case["swap_cities"]) > 2
+            for row in summary["ledger"]:
+                cities = {w[row["payment_id"]].city for w in worlds}
+                seen["ledger"] += len(cities) > 1
+                self.assertEqual(row["cities"], sorted(cities))
+        self.assertTrue(all(n > 100 for n in seen.values()), seen)
+        # Withholding is conservative. Most withheld totals really can move.
+        self.assertGreater(seen["moved"] / seen["withheld"], 0.8, seen)
 
     def test_t09_boundaries_collision_and_fixed_order(self):
         case = solve(
@@ -109,15 +229,8 @@ class Reconstruction(unittest.TestCase):
             ("deadline", "unresolved", [], [], dict(seconds=0)),
             ("truncated_input", "unresolved", [], [], dict(complete=False)),
             (
-                "combination_limit",
-                "too_large",
-                [order(str(i)) for i in range(5)],
-                [pay(str(i)) for i in range(4)],
-                {},
-            ),
-            (
-                "payment_limit",
-                "too_large",
+                "no_matching",
+                "unresolved",
                 [order("a"), order("b")],
                 [pay(str(i)) for i in range(21)],
                 {},
@@ -131,6 +244,23 @@ class Reconstruction(unittest.TestCase):
                 self.assertEqual(case["groups"], [])
         case = solve([order(str(i)) for i in range(4)], [pay(str(i)) for i in range(4)])
         self.assertEqual(case["conditional"]["scenario_count"], "24")
+
+    def test_many_small_groups_keep_bounds_without_a_list(self):
+        for count, listed in [(20, True), (21, False)]:
+            with self.subTest(count=count):
+                case = solve(
+                    [
+                        order(f"{i}-{c}", amount=i + 1, city=c)
+                        for i in range(count)
+                        for c in "AB"
+                    ],
+                    [pay(str(i), amount=i + 1) for i in range(count)],
+                )
+                self.assertEqual(case["state"], "complete")
+                self.assertEqual(case["listed"], listed)
+                self.assertEqual("scenario_count" in case["conditional"], listed)
+                total = count * (count + 1) // 2
+                self.assertEqual(case["conditional"]["ranges"]["A"], [0, total])
 
     def test_factorized_product(self):
         case = solve(

@@ -71,7 +71,7 @@ See the [inference API](docs/architecture.md#csv-inference-api), [model requirem
 
 | Question | Measured result | Limitation |
 |---|---|---|
-| Which receipt should we check first? | On 117 ambiguous synthetic cases, the guaranteed-reduction policy removed **70.85%** of interval width with one check versus **51.46%** for random selection. | It abstained on 24 collisions. At three checks, largest-first removed more uncertainty. |
+| Which receipt should we check first? | On 117 ambiguous synthetic cases, the guaranteed-reduction policy removed **70.85%** of interval width with one check versus **51.46%** for random selection. | It abstained on 24 collisions. At three checks, largest-first removed more uncertainty. The app now [looks two checks ahead](docs/evaluation.md#two-check-follow-up), measured separately on new seeds. |
 | Does graph learning help? | On 256 synthetic receipt masks, GraphSAGE achieved mean reciprocal rank **0.7370** versus **0.7347** for nearest time. | Nearest time had slightly higher top-1 accuracy, 48.44% versus 48.25%. |
 | Does an index always help? | Indexed reads were faster in **50 of 60** reserved PostgreSQL comparisons. | Ten were slower. Read gains can also come with unacceptable write costs. |
 
