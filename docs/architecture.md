@@ -89,6 +89,12 @@ guaranteed reduction = current width − largest width after any feasible answer
 
 The challenge picks the largest positive reduction, breaking ties by payment ID. If no single receipt guarantees progress, it picks the receipt with the largest reduction guaranteed after a best second check. If that is also zero, or the group was solved without a list, it picks the largest mean reduction across feasible answers and labels it as not guaranteed. The mean is not a probability. The `basis` field records which rule applied. The S09 evaluation replays the earlier one-check policy, `scores`, unchanged. In the [reference case](../contracts/golden.json), both possible orders for P2 are in Pune. P3 can change the city, so checking P3 settles the total without resolving every order.
 
+### How the answers are checked
+
+[The engine tests](../tests/test_engine.py) compare complete answers with a second solver that tries every possibility. It is written from the matching rules and shares no logic with the engine. Each run checks 5,200 generated cases with one to ten payments. They mix retries, recorded and reviewed links, possible swaps, payments on both sides of a report edge and six kinds of invalid evidence.
+
+The comparison covers every range, mapping, conflict, withheld city and ledger row. It runs both solving methods, adds receipts, shuffles the input and inserts unrelated rows. The test fails if any important kind of case becomes rare. Agreement shows that the engine follows its rules. It does not show that the rules fit a real store.
+
 ## Review and restore
 
 [Review](../apps/api/neurodb/review.py) locks the dataset head inside a transaction and checks request replay before freshness. Reusing the same request ID and payload returns the original result. Conflicting reuse or a stale head returns HTTP 409. The service rechecks the dataset, finding, evidence and order availability before applying a decision.
